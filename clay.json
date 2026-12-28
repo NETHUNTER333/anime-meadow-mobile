@@ -1,0 +1,5 @@
+{
+  "title": "Anime Meadow",
+  "entry": "main.ts",
+  "bake": ["models/arena.ts"]
+}

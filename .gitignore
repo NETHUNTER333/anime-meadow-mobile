@@ -1,0 +1,6 @@
+.clay/
+.agents/
+AGENTS.md
+assets/models/arena.glb
+shots/
+__pycache__/
