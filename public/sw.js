@@ -1,4 +1,4 @@
-const CACHE_NAME = "anime-meadow-v2";
+const CACHE_NAME = "anime-meadow-v3";
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();

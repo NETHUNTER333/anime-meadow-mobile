@@ -1,18 +1,27 @@
 import {
+    AdditiveBlending,
     AnimationAction,
     AnimationClip,
     AnimationMixer,
     Bone,
     Box3,
     Color,
+    ConeGeometry,
+    CylinderGeometry,
     DataTexture,
+    DoubleSide,
+    Group,
     MathUtils,
     Mesh,
+    MeshBasicMaterial,
     MeshStandardMaterial,
     MeshToonMaterial,
     NearestFilter,
     Object3D,
+    OctahedronGeometry,
     RedFormat,
+    RingGeometry,
+    TorusGeometry,
     Vector3,
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -22,6 +31,8 @@ import { landHeight } from "../field/land";
 import { ROCKS, TREES, trunkRadius } from "../field/plan";
 import { GLOW, STAR, spark } from "../fx/magic";
 import { PARTY_MEMBERS, type PartyMember, fetchOpenGameCharacterDetail } from "../game/characters";
+import { BHUTAS, type Bhuta } from "../game/elements";
+import { state } from "../game/quests";
 import { sfx } from "../game/sfx";
 import { START } from "../graybox/layout";
 import { light } from "../world/light";
@@ -41,6 +52,70 @@ const source = assets.gltf("assets/models/pilot.glb");
 export const pilotModel = source.scene;
 pilotModel.name = "Pilot";
 scene.add(pilotModel);
+
+/* ---------- Hero Overlay Group (Weapon silhouette, Vayu-Vastra Glide Wings, Spectral Ratha Chariot) ---------- */
+const heroFx = new Group();
+heroFx.name = "HeroFx";
+scene.add(heroFx);
+
+// Hovering Vedic Weapon Silhouette beside shoulder
+const weaponMat = new MeshBasicMaterial({ color: "#5be0b5", transparent: true, opacity: 0.78 });
+const weaponBlade = new Mesh(new ConeGeometry(0.048, 0.82, 4), weaponMat);
+weaponBlade.position.set(0.46, 1.24, -0.22);
+weaponBlade.rotation.z = -0.38;
+heroFx.add(weaponBlade);
+
+const weaponHalo = new Mesh(new TorusGeometry(0.16, 0.012, 6, 20), weaponMat);
+weaponHalo.position.set(0.46, 1.18, -0.24);
+weaponHalo.rotation.x = 0.25;
+heroFx.add(weaponHalo);
+
+// Vayu-Vastra Silk Wind Glider Shawl Wings
+const wingGroup = new Group();
+const wingMat = new MeshBasicMaterial({ color: "#80f0d6", transparent: true, opacity: 0.72, side: DoubleSide, blending: AdditiveBlending });
+for (const side of [-1, 1]) {
+    const wing = new Mesh(new ConeGeometry(0.55, 1.35, 3), wingMat);
+    wing.scale.set(1, 0.14, 1);
+    wing.position.set(side * 0.68, 1.48, -0.25);
+    wing.rotation.z = side * -1.35;
+    wing.rotation.y = side * 0.35;
+    wingGroup.add(wing);
+}
+wingGroup.visible = false;
+heroFx.add(wingGroup);
+
+// Spectral Ratha Chariot Mount
+const rathaGroup = new Group();
+const rathaDeck = new Mesh(
+    new RingGeometry(0.45, 0.98, 8),
+    new MeshBasicMaterial({ color: "#f5cc66", side: DoubleSide, transparent: true, opacity: 0.52, blending: AdditiveBlending })
+);
+rathaDeck.rotation.x = -Math.PI / 2;
+rathaDeck.position.y = 0.2;
+rathaGroup.add(rathaDeck);
+const rathaWheels: Mesh[] = [];
+for (const side of [-0.78, 0.78]) {
+    const wheel = new Mesh(new TorusGeometry(0.32, 0.032, 6, 12), new MeshBasicMaterial({ color: "#ffe18a" }));
+    wheel.rotation.y = Math.PI / 2;
+    wheel.position.set(side, 0.32, -0.1);
+    rathaGroup.add(wheel);
+    rathaWheels.push(wheel);
+}
+const rathaFront = new Mesh(new OctahedronGeometry(0.18, 0), new MeshBasicMaterial({ color: "#68e6ff" }));
+rathaFront.position.set(0, 0.52, 0.92);
+rathaGroup.add(rathaFront);
+rathaGroup.visible = false;
+heroFx.add(rathaGroup);
+
+// Molten Armor (Tapas) Shield Dome
+const shieldSphere = new Mesh(
+    new TorusGeometry(0.75, 0.035, 8, 22),
+    new MeshBasicMaterial({ color: "#f2c155", transparent: true, opacity: 0.78, blending: AdditiveBlending })
+);
+shieldSphere.rotation.x = Math.PI / 2;
+shieldSphere.position.y = 0.95;
+shieldSphere.visible = false;
+heroFx.add(shieldSphere);
 
 function bone(name: string): Object3D {
     const o = pilotModel.getObjectByName(name);
@@ -152,7 +227,6 @@ function selectPaceForSpeed(speed: number): void {
         paces[best].action.reset().fadeIn(0.24).play();
         activePace = best;
     }
-    // Match clip playback speed smoothly to actual ground speed so feet never slide.
     if (activePace > 0 && paces[activePace].speed > 0.05) {
         paces[activePace].action.timeScale = MathUtils.clamp(speed / paces[activePace].speed, 0.65, 1.35);
     } else {
@@ -169,9 +243,19 @@ const GREY_DUSK = new Color(0.76, 0.81, 0.86);
 const DAY_AIR = new Color(1.04, 1.01, 0.95);
 const DAY_DUSK = new Color(0.86, 0.95, 1.04);
 
-let facingYaw = Math.PI; // Faces down the clearing path toward the golden tree & waterfall.
+let facingYaw = Math.PI;
 let clock = 0;
 let turnRate = 0;
+let airY = 0;
+let velY = 0;
+let glideHeld = false;
+let rathaActive = false;
+let speedBuffMul = 1;
+let showShield = false;
+let dashVelX = 0;
+let dashVelZ = 0;
+let dashTimer = 0;
+
 const pelvisBone = bone("pelvis");
 
 // Party & OpenGame GCD live streaming state
@@ -204,21 +288,33 @@ function getToonGradient(): DataTexture {
     return tex;
 }
 
-function notifyHeroChange(): void {
-    for (const fn of heroListeners) fn();
-}
-
 export function onHeroChange(fn: () => void): () => void {
     heroListeners.add(fn);
     return () => heroListeners.delete(fn);
+}
+
+function notifyHeroChange(): void {
+    for (const fn of heroListeners) fn();
 }
 
 export function getActiveHero(): PartyMember {
     return activeHero;
 }
 
+export function getActiveHeroElement(): Bhuta {
+    return activeHero.id === "seeker" ? state.seekerElement : activeHero.element;
+}
+
 export function getActiveHeroSpeedMul(): number {
-    return activeHero.speedMul;
+    return activeHero.speedMul * (rathaActive ? 1.65 : 1) * speedBuffMul;
+}
+
+export function setSpeedBuffMul(mul: number): void {
+    speedBuffMul = mul;
+}
+
+export function setShieldVisual(active: boolean): void {
+    showShield = active;
 }
 
 export function getCustomCharacterInfo(): { id: string; name: string } | null {
@@ -229,6 +325,41 @@ export function getPilotYaw(): number {
     return facingYaw;
 }
 
+export function isAirborne(): boolean {
+    return airY > 0.08;
+}
+
+export function isRathaActive(): boolean {
+    return rathaActive;
+}
+
+export function toggleRatha(): boolean {
+    rathaActive = !rathaActive;
+    sfx.swap();
+    spawnBurst(pilotPos.x, pilotPos.z, "#f5cc66", 20, 0.5);
+    return rathaActive;
+}
+
+export function jumpPilot(): void {
+    if (airY <= 0.08) {
+        velY = 6.2;
+        sfx.dodge();
+    }
+}
+
+export function setGlideHeld(held: boolean): void {
+    glideHeld = held;
+}
+
+export function impulseDash(dx: number, dz: number, power = 13.5, dur = 0.22): void {
+    dashVelX = dx * power;
+    dashVelZ = dz * power;
+    dashTimer = dur;
+    if (Math.hypot(dx, dz) > 0.05) {
+        facingYaw = Math.atan2(dx, dz);
+    }
+}
+
 export function spawnBurst(x: number, z: number, hexColor: string, count = 24, heightOffset = 0.9): void {
     const origin = new Vector3(x, landHeight(x, z) + heightOffset, z);
     const tint = new Color(hexColor).multiplyScalar(1.35);
@@ -236,7 +367,7 @@ export function spawnBurst(x: number, z: number, hexColor: string, count = 24, h
         const ang = (i / count) * Math.PI * 2 + Math.random() * 0.4;
         const spd = 1.0 + Math.random() * 2.4;
         const vy = 0.9 + Math.random() * 2.6;
-        spark(i % 2 === 0 ? STAR : GLOW, origin, Math.cos(ang) * spd, vy, Math.sin(ang) * spd, 0.55 + Math.random() * 0.55, 0.14 + Math.random() * 0.14, tint, -1.8, 1.5);
+        spark(i % 2 === 0 ? STAR : GLOW, origin, Math.cos(ang) * spd, vy, Math.sin(ang) * spd, 0.5 + Math.random() * 0.5, 0.14 + Math.random() * 0.14, tint, -1.8, 1.5);
     }
 }
 
@@ -259,9 +390,12 @@ export function setPartyMember(member: PartyMember, playFx = true): void {
     activeHero = member;
     clearCustomCharacter();
     setPalette(member.coatTint, member.hairTint, member.auraColor);
+    const elColor = BHUTAS[member.id === "seeker" ? state.seekerElement : member.element].color;
+    weaponMat.color.set(elColor);
+    wingMat.color.set(elColor);
     if (playFx) {
         sfx.swap();
-        spawnBurst(pilotPos.x, pilotPos.z, member.color, 26, 0.95);
+        spawnBurst(pilotPos.x, pilotPos.z, elColor, 26, 0.95);
     }
     notifyHeroChange();
 }
@@ -274,16 +408,12 @@ function pickClip(clips: AnimationClip[], patterns: RegExp[]): AnimationClip | u
     return undefined;
 }
 
-/**
- * Streams an anime GLB directly from OpenGame GCD (CORS enabled, never committed to git),
- * normalizes height to 1.70 m, converts materials to cel-shaded toon, and wires idle/walk/run clips.
- */
 export async function loadOpenGameCharacter(
     id: string,
     name: string,
     onStatus?: (msg: string) => void
 ): Promise<void> {
-    onStatus?.("Fetching character link…");
+    onStatus?.("Fetching OpenGame GCD link…");
     const glbUrl = await fetchOpenGameCharacterDetail(id);
     onStatus?.("Streaming 3D model…");
 
@@ -305,12 +435,10 @@ export async function loadOpenGameCharacter(
     root.name = `OpenGame:${id}`;
     root.updateMatrixWorld(true);
 
-    // Normalize standing height to 1.70 m with feet flush at y = 0.
     const box = new Box3().setFromObject(root);
     const size = new Vector3();
     box.getSize(size);
-    const h = Math.max(0.2, size.y);
-    const s = 1.7 / h;
+    const s = 1.7 / Math.max(0.2, size.y);
     root.scale.setScalar(s);
     root.updateMatrixWorld(true);
     const scaledBox = new Box3().setFromObject(root);
@@ -343,9 +471,9 @@ export async function loadOpenGameCharacter(
 
     const cmixer = new AnimationMixer(root);
     const clips = gltf.animations;
-    const idleClip = pickClip(clips, [/breathing_idle/i, /standing_idle/i, /neutral_idle/i, /happy_idle/i, /idle/i]) ?? clips[0];
-    const walkClip = pickClip(clips, [/standard_walk/i, /\bwalk\b/i, /jogging/i, /stroll/i]);
-    const runClip = pickClip(clips, [/standard_run/i, /fast_run/i, /sprint/i, /\brun\b/i]);
+    const idleClip = pickClip(clips, [/sword_and_shield_idle/i, /fight_idle/i, /breathing_idle/i, /standing_idle/i, /neutral_idle/i, /idle/i]) ?? clips[0];
+    const walkClip = pickClip(clips, [/standard_walk/i, /\bwalk\b/i, /jogging/i]);
+    const runClip = pickClip(clips, [/sword_and_shield_run/i, /standard_run/i, /fast_run/i, /sprint/i, /\brun\b/i]);
 
     const rig: CustomRig = {
         id,
@@ -370,7 +498,7 @@ export async function loadOpenGameCharacter(
     scene.add(wrapper);
 
     sfx.swap();
-    spawnBurst(pilotPos.x, pilotPos.z, "#49c6e5", 30, 1.0);
+    spawnBurst(pilotPos.x, pilotPos.z, "#4bc3f5", 30, 1.0);
     notifyHeroChange();
 }
 
@@ -399,25 +527,29 @@ export function onPilotTeleport(fn: (x: number, z: number) => void): () => void 
 export function teleportPilot(x: number, z: number, silent = false): void {
     pilotPos.set(x, landHeight(x, z), z);
     pilotVel.set(0, 0, 0);
+    airY = 0;
+    velY = 0;
     facingYaw = Math.atan2(-x, -z);
     turnRate = 0;
     selectPaceForSpeed(0);
     for (const fn of teleportCallbacks) fn(x, z);
     if (!silent) {
         sfx.teleport();
-        spawnBurst(x, z, "#49c6e5", 32, 0.9);
+        spawnBurst(x, z, "#4bc3f5", 32, 0.9);
     }
 }
 
 export function resetPilot(): void {
     pilotPos.set(SPAWN_X, landHeight(SPAWN_X, SPAWN_Z), SPAWN_Z);
     pilotVel.set(0, 0, 0);
+    airY = 0;
+    velY = 0;
+    rathaActive = false;
     facingYaw = Math.PI;
     turnRate = 0;
     selectPaceForSpeed(0);
 }
 
-/** Moves the active character along `(wishX, wishZ)` in world space (m/s), animates gait, springs, face, and outlines. */
 export function updatePilot(
     wishX: number,
     wishZ: number,
@@ -428,10 +560,16 @@ export function updatePilot(
     const real = Math.min(0.05, Math.max(dt, 0.0001));
     clock += real;
 
-    pilotVel.x = MathUtils.damp(pilotVel.x, wishX, 10, real);
-    pilotVel.z = MathUtils.damp(pilotVel.z, wishZ, 10, real);
-    pilotPos.x += pilotVel.x * real;
-    pilotPos.z += pilotVel.z * real;
+    if (dashTimer > 0) {
+        dashTimer -= real;
+        pilotPos.x += dashVelX * real;
+        pilotPos.z += dashVelZ * real;
+    } else {
+        pilotVel.x = MathUtils.damp(pilotVel.x, wishX, 10, real);
+        pilotVel.z = MathUtils.damp(pilotVel.z, wishZ, 10, real);
+        pilotPos.x += pilotVel.x * real;
+        pilotPos.z += pilotVel.z * real;
+    }
 
     for (const t of TREES) keepOut(t.x, t.z, trunkRadius(t));
     for (const r of ROCKS) keepOut(r.x, r.z, r.r * 0.9);
@@ -441,20 +579,48 @@ export function updatePilot(
         pilotPos.z *= ARENA_REACH / far;
     }
 
-    // Match the ground height as the reveal wave raises the meadow terrain beneath her feet.
+    // Jump + Vayu-Vastra Silk Gliding physics
+    const gliding = airY > 0.2 && velY < 0 && glideHeld;
+    velY += (gliding ? -2.4 : -16.5) * real;
+    if (gliding && velY < -1.35) velY = -1.35;
+    airY += velY * real;
+    if (airY < 0) {
+        airY = 0;
+        velY = 0;
+    }
+
     const groundY = landHeight(pilotPos.x, pilotPos.z) * MathUtils.smoothstep(day, 0, 0.85);
-    pilotPos.y = groundY;
+    pilotPos.y = groundY + airY + (rathaActive ? 0.22 : 0);
 
     const speed = Math.hypot(pilotVel.x, pilotVel.z);
     const prevYaw = facingYaw;
-    if (speed > 0.15) {
+    if (speed > 0.15 && dashTimer <= 0) {
         const targetYaw = Math.atan2(pilotVel.x, pilotVel.z);
         const diff = wrapAngle(targetYaw - facingYaw);
         facingYaw += diff * (1 - Math.exp(-12 * real));
     }
     turnRate = wrapAngle(facingYaw - prevYaw) / real;
 
-    // Sync toon lighting directly to the meadow's sun direction and overcast->morning sky blend.
+    // Update Hero Fx props (weapon silhouette, halo, glide wings, spectral Ratha chariot, shield ring)
+    heroFx.position.copy(pilotPos);
+    heroFx.rotation.set(0, facingYaw, 0);
+    weaponHalo.rotation.z = clock * 1.4;
+    weaponBlade.position.y = 1.24 + Math.sin(clock * 2.8) * 0.06;
+    weaponMat.color.set(BHUTAS[getActiveHeroElement()].color);
+    wingGroup.visible = gliding;
+    if (gliding) {
+        wingGroup.rotation.x = Math.sin(clock * 5.0) * 0.08;
+    }
+    rathaGroup.visible = rathaActive;
+    if (rathaActive) {
+        rathaDeck.rotation.z = clock * 2.2;
+        for (const w of rathaWheels) w.rotation.x += speed * real * 2.6;
+    }
+    shieldSphere.visible = showShield;
+    if (showShield) {
+        shieldSphere.rotation.z = -clock * 2.4;
+    }
+
     light.uKey.value.copy(SUN);
     const t = MathUtils.smoothstep(day, 0, 1);
     light.uAir.value.copy(GREY_AIR).lerp(DAY_AIR, t);
@@ -481,7 +647,7 @@ export function updatePilot(
     pilotModel.position.copy(pilotPos);
     pilotModel.rotation.set(0, facingYaw, 0);
 
-    selectPaceForSpeed(speed);
+    selectPaceForSpeed(rathaActive ? 0 : speed);
     mixer.update(real);
     pilotModel.updateMatrixWorld(true);
     knees.update();

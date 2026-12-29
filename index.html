@@ -6,92 +6,96 @@
       name="viewport"
       content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#243043" />
+    <meta name="theme-color" content="#1b2238" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="Anime Meadow" />
+    <meta name="apple-mobile-web-app-title" content="Rta: Echoes of the Vedas" />
     <meta
       name="description"
-      content="Explore Dawn Meadow — an optimized mobile anime 3D adventure with Genshin-style map, storyline quests, party switching, and live OpenGame characters."
+      content="PROJECT BRAHMAN (Rta: Echoes of the Vedas) — Open-world cel-shaded Vedic ARPG with Pancha Bhutas reactions, Kena Prologue, Yajna waypoints, forging, and OpenGame characters."
     />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" type="image/png" href="./icons/icon-192.png" />
     <link rel="apple-touch-icon" href="./icons/icon-192.png" />
-    <title>Anime Meadow — Chronicles of Dawn</title>
+    <title>Rta: Echoes of the Vedas — Project Brahman</title>
   </head>
   <body>
-    <canvas id="scene-canvas" aria-label="Anime Meadow 3D scene"></canvas>
+    <canvas id="scene-canvas" aria-label="Rta Echoes of the Vedas 3D scene"></canvas>
 
-    <!-- Top-left: Genshin-style Minimap + FPS badge + Quest Tracker -->
+    <!-- Kena Sight / Dva Suparna mythic vision overlay -->
+    <div id="kena-overlay" class="kena-overlay" hidden>
+      <span class="kena-pill">KENA SIGHT &bull; DVA SUPARNA</span>
+    </div>
+
+    <!-- Projected 3D->2D enemy HP bars, element pips & floating damage/Samyoga numbers -->
+    <div id="world-overlays" class="world-overlays" aria-hidden="true"></div>
+
+    <!-- Top-left: Saffron-Gold Minimap + FPS + Resources + Quest Tracker -->
     <aside id="hud-left" class="hud-left" aria-label="Map and active quest">
       <div class="minimap-row">
-        <button id="btn-minimap" class="minimap-wrap" type="button" title="Open World Map (Tab)" aria-label="Open World Map">
+        <button id="btn-minimap" class="minimap-wrap" type="button" title="World Map (Tab)" aria-label="Open World Map">
           <canvas id="minimap-canvas" width="184" height="184"></canvas>
           <span class="minimap-north" aria-hidden="true">N</span>
         </button>
         <div class="minimap-meta">
           <div id="fps-pill" class="fps-pill" aria-live="off">-- FPS</div>
-          <div id="wisp-pill" class="wisp-pill" title="Spirit Wisps found">
-            <span class="wisp-dot" aria-hidden="true"></span>
-            <span id="wisp-count">0/6</span>
+          <div class="res-row">
+            <span class="res-pill" title="Soma Lotuses collected">
+              <i class="dot-lotus"></i><span id="lotus-count">0/6</span>
+            </span>
+            <span class="res-pill" title="Ayas Ore for Astra Forging">
+              <i class="dot-ore"></i><span id="ore-count">3</span>
+            </span>
           </div>
         </div>
       </div>
 
-      <button id="quest-tracker" class="quest-tracker" type="button" title="Open Quest Log (J)">
+      <button id="quest-tracker" class="quest-tracker" type="button" title="Chronicles Quest Log (J)">
         <span class="qt-diamond" aria-hidden="true"></span>
         <span class="qt-body">
-          <span id="qt-title" class="qt-title">Act I • Wake the Clearing</span>
-          <span id="qt-sub" class="qt-sub">Speak with Lyra &bull; 6 m</span>
+          <span id="qt-title" class="qt-title">Prologue • The Blade of Grass</span>
+          <span id="qt-sub" class="qt-sub">Test the Yaksha (G: Kena Sight)</span>
         </span>
       </button>
     </aside>
 
-    <!-- Top-right: Compact slate/gold icon bar -->
+    <!-- Top-right: Temple Bronze & Indigo Action Bar -->
     <nav id="hud-bar" class="hud-bar" aria-label="Game controls">
-      <button id="btn-party" class="hud-btn" type="button" title="Characters & OpenGame Library (C)" aria-label="Characters">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M12 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm0 2c-4 0-7 2-7 4.5V20h14v-1.5c0-2.5-3-4.5-7-4.5z" />
-        </svg>
+      <button id="btn-party" class="hud-btn" type="button" title="Party & OpenGame Roster (C)" aria-label="Characters">
+        <svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm0 2c-4 0-7 2-7 4.5V20h14v-1.5c0-2.5-3-4.5-7-4.5z" /></svg>
       </button>
-      <button id="btn-quests" class="hud-btn" type="button" title="Quest Log (J)" aria-label="Quest Log">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M6 2h12a2 2 0 0 1 2 2v16l-3-2-2 2-3-2-3 2-2-2-3 2V4a2 2 0 0 1 2-2zm2 5v2h8V7H8zm0 4v2h8v-2H8zm0 4v2h5v-2H8z" />
-        </svg>
+      <button id="btn-forge" class="hud-btn" type="button" title="Astra Forge & Achievements (B)" aria-label="Astra Forge">
+        <svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" /></svg>
+      </button>
+      <button id="btn-quests" class="hud-btn" type="button" title="Chronicles (J)" aria-label="Quest Log">
+        <svg viewBox="0 0 24 24"><path d="M6 2h12a2 2 0 0 1 2 2v16l-3-2-2 2-3-2-3 2-2-2-3 2V4a2 2 0 0 1 2-2zm2 5v2h8V7H8zm0 4v2h8v-2H8zm0 4v2h5v-2H8z" /></svg>
       </button>
       <button id="btn-map" class="hud-btn" type="button" title="World Map (Tab)" aria-label="World Map">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M15 5.1 9 3 3 5.02v14.8l6-2.1 6 2.1 6-2.02V3l-6 2.1zM10 5.47l4 1.4v11.66l-4-1.4V5.47zm-5 1.1 3-1.05v11.66l-3 1.05V6.57zm14 10.86-3 1.05V6.82l3-1.05v11.66z" />
-        </svg>
+        <svg viewBox="0 0 24 24"><path d="M15 5.1 9 3 3 5.02v14.8l6-2.1 6 2.1 6-2.02V3l-6 2.1zM10 5.47l4 1.4v11.66l-4-1.4V5.47zm-5 1.1 3-1.05v11.66l-3 1.05V6.57zm14 10.86-3 1.05V6.82l3-1.05v11.66z" /></svg>
       </button>
-      <button id="btn-sound" class="hud-btn" type="button" title="Toggle sound (M)" aria-label="Toggle sound" aria-pressed="false">
-        <svg id="icon-sound-on" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M3 10v4h4l5 4V6L7 10H3zm12.5 2a3.5 3.5 0 0 0-2-3.16v6.32A3.5 3.5 0 0 0 15.5 12zm-2-8.23v2.06a6.5 6.5 0 0 1 0 12.34v2.06A8.5 8.5 0 0 0 13.5 3.77z" />
-        </svg>
-        <svg id="icon-sound-off" viewBox="0 0 24 24" aria-hidden="true" hidden>
-          <path d="M3 10v4h4l5 4V6L7 10H3zm14.5 2 3-3-1.4-1.4-3 3-3-3L11.7 9l3 3-3 3 1.4 1.4 3-3 3 3 1.4-1.4-3-3z" />
-        </svg>
+      <button id="btn-sound" class="hud-btn" type="button" title="Sound & Raga Music (M)" aria-label="Toggle sound" aria-pressed="false">
+        <svg id="icon-sound-on" viewBox="0 0 24 24"><path d="M3 10v4h4l5 4V6L7 10H3zm12.5 2a3.5 3.5 0 0 0-2-3.16v6.32A3.5 3.5 0 0 0 15.5 12zm-2-8.23v2.06a6.5 6.5 0 0 1 0 12.34v2.06A8.5 8.5 0 0 0 13.5 3.77z" /></svg>
+        <svg id="icon-sound-off" viewBox="0 0 24 24" hidden><path d="M3 10v4h4l5 4V6L7 10H3zm14.5 2 3-3-1.4-1.4-3 3-3-3L11.7 9l3 3-3 3 1.4 1.4 3-3 3 3 1.4-1.4-3-3z" /></svg>
       </button>
-      <button id="btn-quality" class="hud-btn hud-pill" type="button" title="Switch graphics quality" aria-label="Switch graphics quality">
+      <button id="btn-quality" class="hud-btn hud-pill" type="button" title="Graphics Quality">
         <span id="quality-label">Lite</span>
       </button>
-      <button id="btn-more" class="hud-btn" type="button" title="More options" aria-label="More options" aria-expanded="false">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M12 8a2 2 0 1 0-2-2 2 2 0 0 0 2 2zm0 2a2 2 0 1 0 2 2 2 2 0 0 0-2-2zm0 6a2 2 0 1 0 2 2 2 2 0 0 0-2-2z" />
-        </svg>
+      <button id="btn-more" class="hud-btn" type="button" title="More" aria-expanded="false">
+        <svg viewBox="0 0 24 24"><path d="M12 8a2 2 0 1 0-2-2 2 2 0 0 0 2 2zm0 2a2 2 0 1 0 2 2 2 2 0 0 0-2-2zm0 6a2 2 0 1 0 2 2 2 2 0 0 0-2-2z" /></svg>
       </button>
     </nav>
 
-    <!-- More Options Popover -->
     <div id="more-menu" class="more-menu" hidden>
-      <button id="btn-replay" class="more-item" type="button">Replay Reveal (Space)</button>
+      <button id="btn-kena-menu" class="more-item" type="button">Kena Sight (G)</button>
+      <button id="btn-ratha-menu" class="more-item" type="button">Spectral Ratha (R)</button>
+      <button id="btn-replay" class="more-item" type="button">Replay Reveal</button>
       <button id="btn-touch-toggle" class="more-item" type="button" aria-pressed="false">Touch Controls</button>
       <button id="btn-fullscreen" class="more-item" type="button">Fullscreen</button>
-      <button id="btn-reset-story" class="more-item more-warn" type="button">Reset Story</button>
+      <button id="btn-reset-story" class="more-item more-warn" type="button">Reset Chronicle</button>
     </div>
 
-    <!-- Right-side Party Quick-Swap Strip -->
+    <!-- Right-side 4-Hero Party Quick-Swap Strip -->
     <aside id="party-strip" class="party-strip" aria-label="Party quick swap"></aside>
 
     <!-- Toast banner -->
@@ -103,24 +107,60 @@
       </span>
     </div>
 
-    <!-- Active Hero Compact HP Bar (bottom-center, hidden during dialogue) -->
+    <!-- Active Hero HP + Prana Stamina + Shield Bar -->
     <div id="hero-bar" class="hero-bar" aria-live="polite">
       <div class="hero-bar-top">
-        <span id="hero-bar-name" class="hero-bar-name">Aoi</span>
+        <span id="hero-el-badge" class="hero-el-badge">VAYU</span>
+        <span id="hero-bar-name" class="hero-bar-name">Jijnasu</span>
         <span id="hero-bar-lv" class="hero-bar-lv">Lv. 40</span>
-        <span id="hero-bar-hp-text" class="hero-bar-hp-text">11,240 / 11,240</span>
+        <span id="hero-bar-hp-text" class="hero-bar-hp-text">12,400</span>
       </div>
       <div class="hero-bar-track">
         <div id="hero-bar-fill" class="hero-bar-fill"></div>
       </div>
+      <div class="stam-track" title="Prana Stamina (Dash / Glide)">
+        <div id="stam-fill" class="stam-fill"></div>
+      </div>
     </div>
 
-    <!-- Contextual Interact button (visible on both desktop & mobile when near objective) -->
+    <!-- Always-Accessible Combat Action Cluster (Desktop + Mobile!) -->
+    <div id="combat-cluster" class="combat-cluster" aria-label="Combat actions">
+      <div class="combat-mini-row">
+        <button id="btn-kena" class="act-mini" type="button" title="Kena Sight / Dva Suparna (G)">
+          <span>G</span><small>Sight</small>
+        </button>
+        <button id="btn-ratha" class="act-mini" type="button" title="Spectral Ratha Mount (R)">
+          <span>R</span><small>Ratha</small>
+        </button>
+        <button id="btn-dodge" class="act-mini" type="button" title="Dodge Dash (Shift)">
+          <span>⇧</span><small>Dash</small>
+        </button>
+        <button id="btn-jump" class="act-mini" type="button" title="Jump / Hold to Glide (Space)">
+          <span>↑</span><small>Glide</small>
+        </button>
+      </div>
+      <div class="combat-main-row">
+        <button id="btn-skill" class="act-btn act-skill" type="button" title="Elemental Skill (E)">
+          <span class="act-key">E</span>
+          <span id="skill-cd-label" class="act-lbl">Skill</span>
+        </button>
+        <button id="btn-astra" class="act-btn act-astra" type="button" title="Astra Ultimate (Q)">
+          <span class="act-key">Q</span>
+          <span id="astra-pct-label" class="act-lbl">Astra</span>
+        </button>
+        <button id="btn-attack" class="act-btn act-atk" type="button" title="Attack Combo (K / Tap)">
+          <span class="act-sword">⚔</span>
+          <span class="act-lbl">Strike</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Contextual Interact Pill -->
     <button id="btn-interact" class="interact-btn" type="button" hidden>
       <span class="interact-icon" aria-hidden="true">✦</span>
       <span class="interact-copy">
         <strong id="interact-verb">TALK</strong>
-        <span id="interact-label">Lyra</span>
+        <span id="interact-label">Uma Haimavati</span>
       </span>
       <kbd class="interact-key" aria-hidden="true">F</kbd>
     </button>
@@ -129,55 +169,38 @@
     <section id="dialogue-box" class="dialogue-box" aria-label="Dialogue" hidden>
       <div class="dlg-inner">
         <div class="dlg-head">
-          <span id="dlg-speaker" class="dlg-speaker">Lyra</span>
-          <span id="dlg-role" class="dlg-role">Meadow Archivist</span>
+          <span id="dlg-speaker" class="dlg-speaker">The Yaksha</span>
+          <span id="dlg-role" class="dlg-role">Swargaloka</span>
           <button id="btn-dlg-skip" class="dlg-skip" type="button">Skip</button>
         </div>
         <p id="dlg-text" class="dlg-text"></p>
         <div class="dlg-foot">
-          <span id="dlg-progress" class="dlg-progress">1 / 3</span>
-          <button id="btn-dlg-next" class="dlg-next" type="button">Tap to continue &#9662;</button>
+          <span id="dlg-progress" class="dlg-progress">1 / 2</span>
+          <button id="btn-dlg-next" class="dlg-next" type="button">Tap to continue ▾</button>
         </div>
       </div>
     </section>
 
-    <!-- Touch controls layer -->
+    <!-- Touch Joystick Layer -->
     <div id="touch-layer" class="touch-layer" aria-hidden="true">
       <div id="joystick-zone" class="joystick-zone">
         <div id="joystick-base" class="joystick-base">
           <div id="joystick-knob" class="joystick-knob"></div>
         </div>
       </div>
-
-      <div id="touch-actions" class="touch-actions">
-        <button id="btn-up" class="pad-btn" type="button" aria-label="Zoom out">
-          <span class="pad-sym">−</span>
-        </button>
-        <button id="btn-down" class="pad-btn" type="button" aria-label="Zoom in">
-          <span class="pad-sym">+</span>
-        </button>
-        <button id="btn-run" class="pad-btn pad-run" type="button" aria-label="Toggle sprint" aria-pressed="false">
-          <span>RUN</span>
-        </button>
-      </div>
     </div>
 
-    <!-- Subtle first-visit gesture hint -->
-    <p id="gesture-hint" class="gesture-hint" aria-live="polite">
-      Left stick to move &bull; Drag to orbit &bull; Tap map to teleport
-    </p>
-
-    <!-- MODAL 1: World Map (Genshin-style painted parchment map) -->
+    <!-- World Map Modal -->
     <div id="modal-map" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="World Map" hidden>
       <div class="modal-card modal-map-card">
         <header class="modal-head">
           <div>
-            <p class="modal-eyebrow">REGION MAP</p>
-            <h2 class="modal-title">Dawn Meadow</h2>
+            <p class="modal-eyebrow">BHARATA-VARSHA &bull; REGION MAP</p>
+            <h2 class="modal-title">Saraswati Valley</h2>
           </div>
           <div class="modal-head-right">
-            <span id="map-stats" class="stat-badge">Exploration 20% &bull; Wisps 0/6</span>
-            <button id="btn-close-map" class="close-btn" type="button" aria-label="Close Map">✕</button>
+            <span id="map-stats" class="stat-badge">Exploration 0%</span>
+            <button id="btn-close-map" class="close-btn" type="button">✕</button>
           </div>
         </header>
         <div class="map-layout">
@@ -186,15 +209,15 @@
             <div class="compass-rose" aria-hidden="true">N</div>
           </div>
           <div class="map-side">
-            <h3 id="map-sel-name" class="map-sel-name">Awakening Clearing</h3>
-            <p id="map-sel-sub" class="map-sel-sub">Starting Waystone</p>
+            <h3 id="map-sel-name" class="map-sel-name">Saraswati Riverbank</h3>
+            <p id="map-sel-sub" class="map-sel-sub">First Yajna Waypoint</p>
             <p id="map-sel-dist" class="map-sel-dist">Current Location</p>
-            <button id="btn-teleport" class="gold-btn" type="button">Teleport</button>
+            <button id="btn-teleport" class="gold-btn" type="button">Fast Travel</button>
             <div class="map-legend">
-              <span><i class="leg-pin"></i> Waypoint</span>
-              <span><i class="leg-gold"></i> Main Quest</span>
-              <span><i class="leg-purple"></i> Echo Stone</span>
-              <span><i class="leg-wisp"></i> Spirit Wisp</span>
+              <span><i class="leg-pin"></i> Yajna Altar</span>
+              <span><i class="leg-gold"></i> Objective</span>
+              <span><i class="leg-red"></i> Tamasa Camp</span>
+              <span><i class="leg-lotus"></i> Soma Lotus</span>
             </div>
             <div id="map-waypoints-list" class="wp-list"></div>
           </div>
@@ -202,32 +225,33 @@
       </div>
     </div>
 
-    <!-- MODAL 2: Characters / Party + Live OpenGame GCD Browser -->
-    <div id="modal-party" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Characters" hidden>
+    <!-- Party & OpenGame GCD Modal -->
+    <div id="modal-party" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Vedic Roster" hidden>
       <div class="modal-card modal-wide-card">
         <header class="modal-head">
           <div>
-            <p class="modal-eyebrow">PARTY &amp; CHARACTERS</p>
-            <h2 class="modal-title">Dawn Roster</h2>
+            <p class="modal-eyebrow">PROJECT BRAHMAN &bull; 5 HEROES</p>
+            <h2 class="modal-title">Roster &amp; OpenGame Characters</h2>
           </div>
-          <button id="btn-close-party" class="close-btn" type="button" aria-label="Close Characters">✕</button>
+          <button id="btn-close-party" class="close-btn" type="button">✕</button>
         </header>
         <div class="tabs-row">
-          <button id="tab-party" class="tab-btn active" type="button">My Party (4)</button>
+          <button id="tab-party" class="tab-btn active" type="button">Vedic Roster (5)</button>
           <button id="tab-opengame" class="tab-btn" type="button">OpenGame Library</button>
         </div>
         <div id="panel-party" class="modal-body">
+          <p class="sub-note">Click <b>Deploy</b> to switch instantly, or <b>Slot 1–4</b> to customize your active party loadout.</p>
           <div id="party-grid" class="party-grid"></div>
         </div>
         <div id="panel-opengame" class="modal-body" hidden>
           <div class="og-banner">
             <p>
-              Streams rigged anime characters live from
-              <strong>characters.opengame.io</strong> (not stored in the repo). First load downloads ~12–22 MB.
+              Curated anime rigs &amp; live search from <strong>characters.opengame.io</strong> (streamed live, never bundled in git).
             </p>
             <div class="og-actions">
-              <button id="btn-og-reset" class="slate-btn" type="button">Use Built-in Pilot</button>
-              <button id="btn-og-reload" class="gold-btn-sm" type="button">Refresh</button>
+              <input id="og-search" class="og-input" type="text" placeholder="Search (e.g. warrior, vajra, sage)" />
+              <button id="btn-og-search" class="gold-btn-sm" type="button">Search</button>
+              <button id="btn-og-reset" class="slate-btn" type="button">Built-in Rig</button>
             </div>
           </div>
           <p id="og-status" class="og-status" hidden></p>
@@ -236,42 +260,84 @@
       </div>
     </div>
 
-    <!-- MODAL 3: Quest Log -->
-    <div id="modal-quests" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Quest Log" hidden>
+    <!-- Astra Forge & Achievements Modal -->
+    <div id="modal-forge" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Astra Forge" hidden>
       <div class="modal-card modal-wide-card">
         <header class="modal-head">
           <div>
-            <p class="modal-eyebrow">CHRONICLES OF DAWN MEADOW</p>
-            <h2 class="modal-title">Quest Log</h2>
+            <p class="modal-eyebrow">SHILPA SHASTRA &bull; CRAFTING</p>
+            <h2 class="modal-title">Astra Forge &amp; Milestones</h2>
           </div>
           <div class="modal-head-right">
-            <span id="ql-stats" class="stat-badge">0% Complete</span>
-            <button id="btn-close-quests" class="close-btn" type="button" aria-label="Close Quest Log">✕</button>
+            <span id="forge-res" class="stat-badge">Ayas Ore: 3</span>
+            <button id="btn-close-forge" class="close-btn" type="button">✕</button>
           </div>
         </header>
-        <div id="quest-log-list" class="modal-body quest-log-list"></div>
+        <div class="modal-body">
+          <div id="forge-grid" class="party-grid"></div>
+          <h3 class="sec-h">Achievements</h3>
+          <div id="ach-grid" class="ach-grid"></div>
+        </div>
       </div>
     </div>
 
-    <!-- Atmospheric morning sky loading overlay -->
+    <!-- Chronicles Quest Log Modal -->
+    <div id="modal-quests" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Chronicles" hidden>
+      <div class="modal-card modal-wide-card">
+        <header class="modal-head">
+          <div>
+            <p class="modal-eyebrow">RTA: ECHOES OF THE VEDAS</p>
+            <h2 class="modal-title">Chronicles &amp; Reactions</h2>
+          </div>
+          <div class="modal-head-right">
+            <span id="ql-stats" class="stat-badge">0%</span>
+            <button id="btn-close-quests" class="close-btn" type="button">✕</button>
+          </div>
+        </header>
+        <div class="modal-body">
+          <div class="react-strip">
+            <span><b>Jvalana</b> Agni+Vayu = Pull Blast</span>
+            <span><b>Vidyut</b> Apas+Akasha = Storm</span>
+            <span><b>Tapas</b> Prithvi+Agni = Shield</span>
+            <span><b>Prana</b> Akasha+Vayu = Energy+Speed</span>
+          </div>
+          <div id="quest-log-list" class="quest-log-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Shastrartha Philosophical Duel Modal -->
+    <div id="modal-shastrartha" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Shastrartha Duel" hidden>
+      <div class="modal-card modal-duel-card">
+        <header class="modal-head">
+          <div>
+            <p class="modal-eyebrow">ACT III &bull; BRIHADARANYAKA</p>
+            <h2 class="modal-title">Shastrartha Duel</h2>
+          </div>
+          <button id="btn-close-duel" class="close-btn" type="button">✕</button>
+        </header>
+        <div id="duel-body" class="modal-body"></div>
+      </div>
+    </div>
+
+    <!-- Atmospheric Vedic dawn loading overlay -->
     <div id="loading-screen" class="loading-screen" role="status" aria-live="polite">
       <div class="loading-card">
         <div class="loading-emblem" aria-hidden="true">
           <img src="./icons/icon-192.png" alt="" />
         </div>
-        <h1 class="loading-title">Anime Meadow</h1>
-        <p id="loading-status" class="loading-status">Preparing Dawn Meadow&hellip;</p>
+        <h1 class="loading-title">Rta: Echoes of the Vedas</h1>
+        <p id="loading-status" class="loading-status">Awakening Saraswati Riverbank&hellip;</p>
         <div class="loading-track">
           <div id="loading-fill" class="loading-fill"></div>
         </div>
       </div>
     </div>
 
-    <!-- Error fallback -->
     <div id="error-screen" class="loading-screen error-screen" hidden>
       <div class="loading-card">
         <h1 class="loading-title">Unable to start</h1>
-        <p id="error-message" class="loading-status">WebGL2 is required to view Anime Meadow.</p>
+        <p id="error-message" class="loading-status">WebGL2 is required.</p>
       </div>
     </div>
 

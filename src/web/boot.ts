@@ -193,8 +193,8 @@ function setupTouchControls(canvas: HTMLCanvasElement, onFirstGesture: () => voi
   canvas.addEventListener("touchend", endTouches, { passive: true });
   canvas.addEventListener("touchcancel", endTouches, { passive: true });
 
-  // Altitude hold buttons
-  const bindHold = (el: HTMLElement, value: number) => {
+  const bindHold = (el: HTMLElement | null, value: number) => {
+    if (!el) return;
     const start = (e: Event) => {
       e.preventDefault();
       e.stopPropagation();
@@ -215,14 +215,16 @@ function setupTouchControls(canvas: HTMLCanvasElement, onFirstGesture: () => voi
   bindHold(btnUp, 1);
   bindHold(btnDown, -1);
 
-  // Sprint toggle
-  btnRun.addEventListener("click", (e) => {
-    e.stopPropagation();
-    unlockAudioContext();
-    onFirstGesture();
-    mobileInput.sprinting = !mobileInput.sprinting;
-    btnRun.setAttribute("aria-pressed", String(mobileInput.sprinting));
-  });
+  // Sprint toggle (optional)
+  if (btnRun) {
+    btnRun.addEventListener("click", (e) => {
+      e.stopPropagation();
+      unlockAudioContext();
+      onFirstGesture();
+      mobileInput.sprinting = !mobileInput.sprinting;
+      btnRun.setAttribute("aria-pressed", String(mobileInput.sprinting));
+    });
+  }
 
   window.addEventListener("blur", () => {
     resetJoystick();
@@ -311,11 +313,11 @@ async function boot(): Promise<void> {
   const dismissHint = () => {
     if (hintDismissed) return;
     hintDismissed = true;
-    hint.classList.remove("visible");
+    hint?.classList.remove("visible");
   };
 
-  if (!mobile) {
-    hint.textContent = "WASD to move • Shift to sprint • Drag to orbit • Scroll to zoom • Space to replay";
+  if (hint && !mobile) {
+    hint.textContent = "WASD move • K/Tap strike • E skill • Q Astra • G Kena Sight • R Ratha • Space jump/glide";
   }
 
   try {
@@ -328,7 +330,7 @@ async function boot(): Promise<void> {
       loadingStatus.textContent = label;
     });
 
-    loadingStatus.textContent = "Growing the meadow…";
+    loadingStatus.textContent = "Awakening Saraswati Riverbank…";
     const [game, revealMod, viewMod, soundMod, hudMod, sfxMod] = await Promise.all([
       import("../../main"),
       import("../reveal"),
@@ -367,6 +369,7 @@ async function boot(): Promise<void> {
     btnSound.addEventListener("click", (e) => {
       e.stopPropagation();
       unlockAudioContext();
+      sfxMod.startVedicMusic();
       dismissHint();
       soundMod.toggleSound();
     });
@@ -400,9 +403,10 @@ async function boot(): Promise<void> {
 
     setupTouchControls(canvas, dismissHint);
 
-    // Ensure Web Audio unlocks on any first user interaction anywhere.
+    // Ensure Web Audio & adaptive Vedic raga music unlock on first user interaction.
     const unlockOnce = () => {
       unlockAudioContext();
+      sfxMod.startVedicMusic();
       dismissHint();
       window.removeEventListener("pointerdown", unlockOnce);
       window.removeEventListener("keydown", unlockOnce);
@@ -410,7 +414,7 @@ async function boot(): Promise<void> {
     window.addEventListener("pointerdown", unlockOnce, { passive: true });
     window.addEventListener("keydown", unlockOnce, { passive: true });
 
-    // Start frame loop (run a warm-up frame before fading out the loading screen so shaders compile cleanly).
+    // Start frame loop (run warm-up frames before fading loading screen so shaders compile cleanly).
     let lastTime = performance.now();
     let frameCount = 0;
 
@@ -431,7 +435,7 @@ async function boot(): Promise<void> {
         setTimeout(() => {
           loadingScreen.hidden = true;
         }, 650);
-        if (!hintDismissed) {
+        if (hint && !hintDismissed) {
           hint.classList.add("visible");
           setTimeout(dismissHint, 7000);
         }

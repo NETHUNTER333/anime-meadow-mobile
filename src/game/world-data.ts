@@ -1,9 +1,11 @@
+import type { Bhuta } from "./elements";
+
 export type WaypointId =
-    | "clearing"
-    | "golden_tree"
-    | "waterfall"
-    | "west_stone"
-    | "east_grove";
+    | "saraswati"
+    | "east_camp"
+    | "west_camp"
+    | "banyan_shrine"
+    | "himavat";
 
 export interface Landmark {
     id: WaypointId;
@@ -11,51 +13,58 @@ export interface Landmark {
     subtitle: string;
     x: number;
     z: number;
-    kind: "waystone" | "shrine" | "overlook" | "grove" | "stone";
+    kind: "waystone" | "shrine" | "overlook" | "camp" | "stone";
 }
 
 export const LANDMARKS: Landmark[] = [
     {
-        id: "clearing",
-        name: "Awakening Clearing",
-        subtitle: "Starting Waystone",
+        id: "saraswati",
+        name: "Saraswati Riverbank",
+        subtitle: "First Yajna Waypoint",
         x: 0,
         z: 7.4,
         kind: "waystone",
     },
     {
-        id: "east_grove",
-        name: "East Oak Camp",
-        subtitle: "Lyra's Lookout",
-        x: 9.8,
-        z: -8.6,
-        kind: "grove",
+        id: "east_camp",
+        name: "East Banyan Camp",
+        subtitle: "Tamasa Outpost I",
+        x: 10.6,
+        z: -5.2,
+        kind: "camp",
     },
     {
-        id: "west_stone",
-        name: "West Moss Stone",
-        subtitle: "Ancient Outcrop",
-        x: -7.8,
-        z: 1.8,
+        id: "west_camp",
+        name: "West Moss Outcrop",
+        subtitle: "Apas-Shadow Camp II",
+        x: -10.8,
+        z: 4.0,
         kind: "stone",
     },
     {
-        id: "golden_tree",
-        name: "Golden Tree Shrine",
-        subtitle: "Heart of the Meadow",
+        id: "banyan_shrine",
+        name: "Naimisharanya Shrine",
+        subtitle: "Agni + Vayu Brazier Puzzle",
         x: -5.8,
         z: -16.8,
         kind: "shrine",
     },
     {
-        id: "waterfall",
-        name: "Waterfall Overlook",
-        subtitle: "Northern Valley Path",
+        id: "himavat",
+        name: "Himavat Overlook",
+        subtitle: "Northern Frost Threshold",
         x: 1.4,
         z: -28.0,
         kind: "overlook",
     },
 ];
+
+export const NPC_UMA = {
+    name: "Uma Haimavati",
+    role: "Voice of Brahman",
+    x: 2.8,
+    z: 1.2,
+};
 
 export interface DialogueLine {
     speaker: string;
@@ -64,195 +73,205 @@ export interface DialogueLine {
     text: string;
 }
 
-export interface QuestTarget {
+export interface EnemyCampDef {
     id: string;
-    label: string;
+    name: string;
     x: number;
     z: number;
-    kind: "npc" | "stone" | "shrine" | "overlook";
-    radius: number;
-    dialogue?: DialogueLine[];
+    enemies: Array<{ name: string; kind: "stalker" | "sentinel" | "shade" | "boss"; element: Bhuta | null; maxHp: number; ox: number; oz: number }>;
 }
 
-export interface QuestDef {
-    id: string;
-    act: string;
-    title: string;
-    summary: string;
-    reward: string;
-    targets: QuestTarget[];
-    completeDialogue: DialogueLine[];
-}
-
-export const NPC_LYRA = {
-    name: "Lyra",
-    role: "Meadow Archivist",
-    x: 2.2,
-    z: 1.8,
-    yaw: -0.45,
-};
-
-export const STORY_QUESTS: QuestDef[] = [
+export const ENEMY_CAMPS: EnemyCampDef[] = [
     {
-        id: "act1_clearing",
-        act: "Act I",
-        title: "Wake the Clearing",
-        summary: "Speak with Lyra near the clearing path to learn what awakened the meadow.",
-        reward: "120 Meadow EXP • Archivist Compass",
-        targets: [
-            {
-                id: "talk_lyra",
-                label: "Speak with Lyra",
-                x: NPC_LYRA.x,
-                z: NPC_LYRA.z,
-                kind: "npc",
-                radius: 3.4,
-                dialogue: [
-                    {
-                        speaker: "Lyra",
-                        role: "Meadow Archivist",
-                        color: "#57b9d6",
-                        text: "You're awake! That falling star just shattered the gray sky-arena and bloomed the entire valley.",
-                    },
-                    {
-                        speaker: "Lyra",
-                        role: "Meadow Archivist",
-                        color: "#57b9d6",
-                        text: "Three ancient Echo Stones scattered around the boulders are still dormant. Without their song, the Golden Tree won't fully wake.",
-                    },
-                    {
-                        speaker: "Aoi",
-                        role: "Sky Pilot",
-                        color: "#e6c36f",
-                        text: "Leave it to me. Mark them on my map—I'll bring the valley's song back.",
-                    },
-                ],
-            },
-        ],
-        completeDialogue: [],
-    },
-    {
-        id: "act2_stones",
-        act: "Act II",
-        title: "Three Echo Stones",
-        summary: "Resonate with all three glowing Rune Stones nestled beside the meadow boulders.",
-        reward: "250 Meadow EXP • Dawn Resonance",
-        targets: [
-            {
-                id: "stone_west",
-                label: "West Moss Stone",
-                x: -7.8,
-                z: 1.8,
-                kind: "stone",
-                radius: 2.8,
-            },
-            {
-                id: "stone_east",
-                label: "Sunlit Ridge Stone",
-                x: 8.6,
-                z: 5.0,
-                kind: "stone",
-                radius: 2.8,
-            },
-            {
-                id: "stone_north",
-                label: "North-West Outcrop",
-                x: -11.4,
-                z: -12.6,
-                kind: "stone",
-                radius: 2.8,
-            },
-        ],
-        completeDialogue: [
-            {
-                speaker: "Lyra",
-                role: "Meadow Archivist",
-                color: "#57b9d6",
-                text: "All three Echo Stones are humming together! Hear how the wind carries toward the northern cliffs?",
-            },
-            {
-                speaker: "Lyra",
-                role: "Meadow Archivist",
-                color: "#57b9d6",
-                text: "Head up the sandy path to the Waterfall Overlook—the valley's morning spirit gathers there.",
-            },
+        id: "camp_east",
+        name: "East Banyan Shadows",
+        x: 10.6,
+        z: -4.2,
+        enemies: [
+            { name: "Tamasa Stalker", kind: "stalker", element: "agni", maxHp: 950, ox: -1.8, oz: 1.2 },
+            { name: "Tamasa Wisp", kind: "shade", element: "vayu", maxHp: 780, ox: 1.6, oz: -0.9 },
+            { name: "Asura Ravager", kind: "stalker", element: null, maxHp: 1180, ox: 0.2, oz: -2.4 },
         ],
     },
     {
-        id: "act3_waterfall",
-        act: "Act III",
-        title: "Voice of the Falls",
-        summary: "Follow the northern sandy path to the Waterfall Overlook and listen to the breeze.",
-        reward: "300 Meadow EXP • Gale Charm",
-        targets: [
-            {
-                id: "reach_falls",
-                label: "Visit Waterfall Overlook",
-                x: 1.4,
-                z: -28.0,
-                kind: "overlook",
-                radius: 4.2,
-            },
-        ],
-        completeDialogue: [
-            {
-                speaker: "Voice of the Falls",
-                role: "Ancient Wind",
-                color: "#76d1a4",
-                text: "Across the tall grass, the mist remembers every pilot who walked these hills before the gray storm.",
-            },
-            {
-                speaker: "Aoi",
-                role: "Sky Pilot",
-                color: "#e6c36f",
-                text: "The charm is glowing warm... Now back to the Golden Tree Shrine to finish the awakening.",
-            },
+        id: "camp_west",
+        name: "West Moss Outcrop",
+        x: -9.6,
+        z: 2.4,
+        enemies: [
+            { name: "Apas Sentinel", kind: "sentinel", element: "apas", maxHp: 1200, ox: -1.6, oz: 1.4 },
+            { name: "Mist Shade", kind: "shade", element: "apas", maxHp: 850, ox: 1.4, oz: -0.8 },
+            { name: "Bronze Construct", kind: "sentinel", element: "prithvi", maxHp: 1380, ox: 0.3, oz: -2.2 },
         ],
     },
     {
-        id: "act4_shrine",
-        act: "Act IV",
-        title: "Oath of the Golden Tree",
-        summary: "Offer the Gale Charm at the Golden Tree Shrine to crown the meadow in sunlight.",
-        reward: "500 Meadow EXP • Title: Meadow Wanderer",
-        targets: [
-            {
-                id: "golden_shrine",
-                label: "Awaken Golden Tree Shrine",
-                x: -5.8,
-                z: -16.8,
-                kind: "shrine",
-                radius: 3.4,
-            },
-        ],
-        completeDialogue: [
-            {
-                speaker: "Lyra",
-                role: "Meadow Archivist",
-                color: "#57b9d6",
-                text: "Look at the leaves shimmer—the entire valley is awake again! Thank you, Sky Pilot.",
-            },
-            {
-                speaker: "Lyra",
-                role: "Meadow Archivist",
-                color: "#57b9d6",
-                text: "Feel free to swap your party, collect the floating Spirit Wisps, or fast-travel anywhere across the map!",
-            },
+        id: "camp_north",
+        name: "Northern Oak Ridge",
+        x: 4.4,
+        z: -15.6,
+        enemies: [
+            { name: "Echo Shade", kind: "shade", element: "akasha", maxHp: 1050, ox: -2.0, oz: 0.4 },
+            { name: "Tamasa Stalker", kind: "stalker", element: "agni", maxHp: 1150, ox: 2.1, oz: 0.9 },
+            { name: "Tamasura, Weaver", kind: "boss", element: "akasha", maxHp: 3200, ox: 0, oz: -2.5 },
         ],
     },
 ];
 
-export interface SpiritWispDef {
-    id: string;
-    x: number;
-    z: number;
+export const YAKSHA_POS = { x: 0.0, z: -2.8 };
+
+export const PUZZLE_BRAZIERS = [
+    { id: "brazier_1", x: -7.8, z: -15.2 },
+    { id: "brazier_2", x: -3.8, z: -15.2 },
+    { id: "brazier_3", x: -5.8, z: -18.8 },
+];
+
+export const SOMA_LOTUSES = [
+    { id: "lotus_1", x: -3.2, z: -2.0 },
+    { id: "lotus_2", x: 6.2, z: -11.5 },
+    { id: "lotus_3", x: -13.5, z: 3.8 },
+    { id: "lotus_4", x: 13.8, z: 2.2 },
+    { id: "lotus_5", x: -3.8, z: 12.6 },
+    { id: "lotus_6", x: 1.8, z: -21.5 },
+];
+
+export const AYAS_ORES = [
+    { id: "ore_1", x: 7.4, z: 6.2 },
+    { id: "ore_2", x: -8.6, z: -0.6 },
+    { id: "ore_3", x: 10.2, z: -11.8 },
+    { id: "ore_4", x: -11.6, z: -11.8 },
+    { id: "ore_5", x: -4.2, z: 12.0 },
+];
+
+export interface ShastrarthaQuestion {
+    prompt: string;
+    options: string[];
+    answer: number;
+    insight: string;
 }
 
-export const SPIRIT_WISPS: SpiritWispDef[] = [
-    { id: "wisp_1", x: -3.2, z: -2.0 },
-    { id: "wisp_2", x: 6.2, z: -12.0 },
-    { id: "wisp_3", x: -13.5, z: 3.8 },
-    { id: "wisp_4", x: 13.8, z: 2.2 },
-    { id: "wisp_5", x: -3.8, z: 12.6 },
-    { id: "wisp_6", x: 2.0, z: -18.5 },
+export const SHASTRARTHA_QUESTIONS: ShastrarthaQuestion[] = [
+    {
+        prompt: "In the Kena Upanishad, why could neither Agni nor Vayu move a single blade of grass?",
+        options: [
+            "The grass was forged from celestial bronze",
+            "Their power flows from Brahman, not their own pride",
+            "They forgot to cast an Astra chant",
+        ],
+        answer: 1,
+        insight: "Correct! Force divorced from cosmic source dissolves like morning mist.",
+    },
+    {
+        prompt: "Which Vedic reaction summons a lingering thundercloud against wet foes?",
+        options: [
+            "Jvalana (Agni + Vayu)",
+            "Tapas (Prithvi + Agni)",
+            "Vidyut (Apas + Akasha)",
+        ],
+        answer: 2,
+        insight: "Exact! Apas conducts Akasha lightning into a raging Monsoon Storm.",
+    },
+    {
+        prompt: "In the Mundaka Upanishad, what do the Two Birds perched on the same banyan represent?",
+        options: [
+            "Day and night over Saraswati",
+            "The acting self and the witnessing awareness",
+            "The Seeker and the chariot steed",
+        ],
+        answer: 1,
+        insight: "Wisdom achieved! One bird tastes the fruit; the other watches in stillness.",
+    },
+];
+
+export interface ActDef {
+    id: string;
+    act: string;
+    title: string;
+    summary: string;
+    targetX: number;
+    targetZ: number;
+    targetLabel: string;
+}
+
+export const BRAHMAN_ACTS: ActDef[] = [
+    {
+        id: "prologue",
+        act: "Prologue",
+        title: "The Blade of Grass",
+        summary: "Strike the Yaksha's blade of grass (fail!) then press G (Kena Sight) to reveal Uma Haimavati.",
+        targetX: YAKSHA_POS.x,
+        targetZ: YAKSHA_POS.z,
+        targetLabel: "Test the Yaksha (G: Kena Sight)",
+    },
+    {
+        id: "act1",
+        act: "Act I",
+        title: "Forest of Two Birds",
+        summary: "Purify the 3 Tamasa enemy camps & defeat Tamasura, Weaver of Illusions.",
+        targetX: 10.6,
+        targetZ: -4.2,
+        targetLabel: "Purify Tamasa Camps",
+    },
+    {
+        id: "act1_shrine",
+        act: "Shrine Trial",
+        title: "Homa Ignition",
+        summary: "Ignite all 3 Naimisharanya braziers with Agni (E/Q) & swirl with Vayu to unlock the relic.",
+        targetX: -5.8,
+        targetZ: -16.8,
+        targetLabel: "Ignite 3 Shrine Braziers",
+    },
+    {
+        id: "act2",
+        act: "Act II",
+        title: "Five Sheaths of Himavat",
+        summary: "Offer Soma Lotuses at Saraswati Yajna Waypoint & reach Himavat Overlook.",
+        targetX: 1.4,
+        targetZ: -28.0,
+        targetLabel: "Reach Himavat Overlook",
+    },
+    {
+        id: "act3",
+        act: "Act III",
+        title: "Ten Thousand Questions",
+        summary: "Speak with Uma Haimavati (F) and win the Shastrartha philosophical duel!",
+        targetX: NPC_UMA.x,
+        targetZ: NPC_UMA.z,
+        targetLabel: "Shastrartha Duel with Uma",
+    },
+];
+
+export const PROLOGUE_INTRO: DialogueLine[] = [
+    {
+        speaker: "The Yaksha",
+        role: "Radiant Mystery • Swargaloka",
+        color: "#f5d478",
+        text: "Devas—Agni, Vayu, Indra—you boast of defeating the Asuras. Burn, blow, or shatter this single blade of grass.",
+    },
+    {
+        speaker: "Agni",
+        role: "Lord of Fire",
+        color: "#ff7242",
+        text: "Absurd! Strike it with fire (Attack / E), then when brute force fails, press [G] Kena Sight to see the truth!",
+    },
+];
+
+export const UMA_REVEAL_DIALOGUE: DialogueLine[] = [
+    {
+        speaker: "Uma Haimavati",
+        role: "Goddess of Supreme Wisdom",
+        color: "#4bc3f5",
+        text: "That luminous mystery was Brahman itself. Every victory belongs to Rta—the deeper order behind flame, wind, and thunder.",
+    },
+    {
+        speaker: "Uma Haimavati",
+        role: "Goddess of Supreme Wisdom",
+        color: "#4bc3f5",
+        text: "A fracture in Rta has scattered the Devas' sparks across Saraswati Valley. Clear the 3 Tamasa shadow camps and trigger Samyoga reactions!",
+    },
+    {
+        speaker: "Jijnasu",
+        role: "The Seeker",
+        color: "#5be0b5",
+        text: "I hear the Saraswati river beneath my feet. Agni, Vayu, Uma, Nachiketa—we will restore Rta together!",
+    },
 ];

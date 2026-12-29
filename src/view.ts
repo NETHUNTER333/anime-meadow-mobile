@@ -103,7 +103,7 @@ export function updateView(dt: number, day = 1): void {
 
         const keyAhead = held("KeyW", "ArrowUp") - held("KeyS", "ArrowDown");
         const keyAside = held("KeyD", "ArrowRight") - held("KeyA", "ArrowLeft");
-        const keyZoom = held("KeyQ", "PageDown") - held("KeyE", "PageUp");
+        const keyZoom = held("KeyZ", "PageDown") - held("KeyX", "PageUp");
         ahead = MathUtils.clamp(keyAhead + mobileInput.moveForward, -1, 1);
         aside = MathUtils.clamp(keyAside + mobileInput.moveRight, -1, 1);
         zoomHold = MathUtils.clamp(keyZoom - mobileInput.altitude, -1, 1);

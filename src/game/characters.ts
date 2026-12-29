@@ -1,97 +1,188 @@
-export type ElementId = "anemo" | "pyro" | "hydro" | "dendro";
+import type { Bhuta } from "./elements";
 
 export interface PartyMember {
     id: string;
     name: string;
+    sanskritName: string;
     title: string;
-    element: ElementId;
+    stars: 4 | 5;
+    element: Bhuta;
     elementLabel: string;
+    weapon: string;
+    role: string;
     color: string;
     level: number;
     hp: number;
     atk: number;
     def: number;
+    em: number;
     speedMul: number;
+    skillName: string;
+    skillDesc: string;
+    skillCd: number;
+    astraName: string;
+    astraDesc: string;
+    astraCost: number;
     bio: string;
-    /** Linear RGB shader tints applied cleanly to the baked pilot mesh for instant zero-lag switching. */
+    /** Linear RGB shader tints applied cleanly to the optimized pilot.glb rig for zero-lag switching. */
     coatTint: [number, number, number];
     hairTint: [number, number, number];
     auraColor: [number, number, number];
     initials: string;
+    /** Curated OpenGame GCD anime character ID for live streaming (never bundled in repo). */
+    openGameId?: string;
 }
 
 export const PARTY_MEMBERS: PartyMember[] = [
     {
-        id: "aoi",
-        name: "Aoi",
-        title: "Sky Pilot",
-        element: "anemo",
-        elementLabel: "Wind",
-        color: "#52c4a8",
+        id: "seeker",
+        name: "Jijnasu",
+        sanskritName: "जिज्ञासु",
+        title: "The Seeker",
+        stars: 5,
+        element: "vayu",
+        elementLabel: "Vayu",
+        weapon: "Khadga (Sword)",
+        role: "Adaptive DPS",
+        color: "#5be0b5",
         level: 40,
-        hp: 11240,
-        atk: 842,
-        def: 512,
-        speedMul: 1.0,
-        bio: "A calm pilot from the high cloud-fleet who woke in the shattered test arena as spring flooded the valley.",
-        coatTint: [1.0, 1.0, 1.0],
-        hairTint: [1.0, 1.0, 1.0],
-        auraColor: [0.0, 0.0, 0.0],
-        initials: "AO",
-    },
-    {
-        id: "kael",
-        name: "Kael",
-        title: "Dawn Ember",
-        element: "pyro",
-        elementLabel: "Ember",
-        color: "#e66f4d",
-        level: 38,
-        hp: 10890,
-        atk: 964,
-        def: 468,
-        speedMul: 1.08,
-        bio: "A fiery scout whose crimson coat leaves warm golden sparks across the morning trail.",
-        coatTint: [1.14, 0.78, 0.68],
-        hairTint: [2.4, 0.72, 0.45],
-        auraColor: [0.16, 0.04, 0.01],
-        initials: "KA",
-    },
-    {
-        id: "sora",
-        name: "Sora",
-        title: "Mist Runner",
-        element: "hydro",
-        elementLabel: "Tide",
-        color: "#4da7e8",
-        level: 36,
-        hp: 12120,
-        atk: 790,
-        def: 560,
-        speedMul: 1.02,
-        bio: "A tranquil wanderer attuned to the northern waterfall, draped in cool horizon azure.",
-        coatTint: [0.76, 0.94, 1.18],
-        hairTint: [0.85, 1.65, 2.35],
-        auraColor: [0.01, 0.08, 0.16],
-        initials: "SO",
-    },
-    {
-        id: "mei",
-        name: "Mei",
-        title: "Meadow Warden",
-        element: "dendro",
-        elementLabel: "Bloom",
-        color: "#7ec24f",
-        level: 42,
-        hp: 11850,
-        atk: 876,
+        hp: 12400,
+        atk: 890,
         def: 540,
-        speedMul: 1.04,
-        bio: "Keeper of the Golden Tree Shrine whose steps wake wildflowers along the ridge.",
-        coatTint: [0.88, 1.12, 0.78],
-        hairTint: [0.75, 1.75, 0.85],
-        auraColor: [0.04, 0.13, 0.02],
-        initials: "ME",
+        em: 120,
+        speedMul: 1.06,
+        skillName: "Gale Step",
+        skillDesc: "Slices forward in a swirling breeze that pulls nearby shadows together.",
+        skillCd: 4.5,
+        astraName: "Kena Pulse",
+        astraDesc: "Shockwave of pure Rta energy mimicking your active element.",
+        astraCost: 60,
+        bio: "Awakened on the banks of Saraswati with a shattered Vajra shard and the gift to resonate with all five Pancha Bhutas at Yajna Shrines.",
+        coatTint: [0.95, 1.06, 1.02],
+        hairTint: [0.95, 1.15, 1.25],
+        auraColor: [0.02, 0.1, 0.08],
+        initials: "JI",
+        openGameId: "thunder-mecha-pilot-arjun",
+    },
+    {
+        id: "agni",
+        name: "Agni",
+        sanskritName: "अग्नि",
+        title: "The Fallen Flame",
+        stars: 5,
+        element: "agni",
+        elementLabel: "Agni",
+        weapon: "Agni-Danda (Staff)",
+        role: "Burst DPS",
+        color: "#ff7242",
+        level: 50,
+        hp: 11800,
+        atk: 1120,
+        def: 490,
+        em: 160,
+        speedMul: 1.08,
+        skillName: "Homa Surge",
+        skillDesc: "Dashes ahead leaving sacred fire altars that pulse with AoE Agni damage.",
+        skillCd: 5.0,
+        astraName: "Saptajihva",
+        astraDesc: "Summons seven flaming tongues orbiting the active hero to incinerate foes.",
+        astraCost: 70,
+        bio: "Once the proud Lord of Fire from the Kena Prologue. Now walks Saraswati Valley seeking why his flame failed before a single blade of grass.",
+        coatTint: [1.18, 0.72, 0.56],
+        hairTint: [2.6, 0.65, 0.35],
+        auraColor: [0.22, 0.06, 0.01],
+        initials: "AG",
+        openGameId: "vexa-cinderwink",
+    },
+    {
+        id: "vayu",
+        name: "Vayu",
+        sanskritName: "वायु",
+        title: "The Restless Gale",
+        stars: 5,
+        element: "vayu",
+        elementLabel: "Vayu",
+        weapon: "Gada & Gauntlets",
+        role: "Swirl / CC",
+        color: "#45d4b6",
+        level: 48,
+        hp: 12100,
+        atk: 980,
+        def: 520,
+        em: 210,
+        speedMul: 1.18,
+        skillName: "Prana Gale",
+        skillDesc: "Launches a wind vortex pulling enemies in before slamming down with force.",
+        skillCd: 5.5,
+        astraName: "Matarishvan",
+        astraDesc: "Conjures a giant tornado that swirls and amplifies any element it touches.",
+        astraCost: 65,
+        bio: "A carefree mountain martial artist who rides valley winds and challenges every strong warrior to test his speed.",
+        coatTint: [0.78, 1.12, 0.96],
+        hairTint: [0.65, 1.9, 1.5],
+        auraColor: [0.02, 0.14, 0.1],
+        initials: "VA",
+        openGameId: "ananya-patwardhan",
+    },
+    {
+        id: "uma",
+        name: "Uma",
+        sanskritName: "उमा हैमवती",
+        title: "Wisdom of Himavat",
+        stars: 5,
+        element: "apas",
+        elementLabel: "Apas",
+        weapon: "Veena (Catalyst)",
+        role: "Healer / Support",
+        color: "#4bc3f5",
+        level: 50,
+        hp: 14600,
+        atk: 860,
+        def: 610,
+        em: 185,
+        speedMul: 1.02,
+        skillName: "Himalayan Mist",
+        skillDesc: "Summons sacred lotus crystals that heal the active hero and chill nearby foes.",
+        skillCd: 7.0,
+        astraName: "Jnana Mandala",
+        astraDesc: "Deploys a giant golden geometric Yantra boosting Elemental Mastery & slowing foes.",
+        astraCost: 75,
+        bio: "Golden-robed goddess who appeared to Indra in the Kena Upanishad, guiding the Seeker from pride toward cosmic wisdom.",
+        coatTint: [1.12, 1.05, 0.72],
+        hairTint: [0.72, 1.45, 2.3],
+        auraColor: [0.1, 0.1, 0.16],
+        initials: "UM",
+        openGameId: "devika-menon",
+    },
+    {
+        id: "nachiketa",
+        name: "Nachiketa",
+        sanskritName: "नचिकेता",
+        title: "The Death-Walker",
+        stars: 4,
+        element: "akasha",
+        elementLabel: "Akasha",
+        weapon: "Dhanush (Spirit Bow)",
+        role: "Battery / Sub-DPS",
+        color: "#b782ff",
+        level: 45,
+        hp: 10900,
+        atk: 1010,
+        def: 460,
+        em: 195,
+        speedMul: 1.06,
+        skillName: "Agni-Vidya",
+        skillDesc: "Fires three piercing spirit arrows infused with Akasha-lightning fire.",
+        skillCd: 4.5,
+        astraName: "Yama's Boon",
+        astraDesc: "Summons a spectral chariot charging ahead, shredding enemy resistance.",
+        astraCost: 60,
+        bio: "A fearless young scholar from the Katha region who returned from Yama's hall carrying three forbidden boons.",
+        coatTint: [0.76, 0.72, 1.15],
+        hairTint: [1.5, 0.75, 2.6],
+        auraColor: [0.1, 0.03, 0.18],
+        initials: "NA",
+        openGameId: "kazuha-fujibayashi",
     },
 ];
 
@@ -103,16 +194,28 @@ export interface OpenGameCharacter {
     genres: string[];
     picture: string;
     model: string;
-    animatedModel?: string;
     page?: string;
 }
+
+/** Curated mythic/anime picks from OpenGame GCD (streamed live, never redistributed). */
+export const CURATED_OPENGAME_IDS = [
+    "thunder-mecha-pilot-arjun",
+    "devika-menon",
+    "ananya-patwardhan",
+    "kazuha-fujibayashi",
+    "aurex-fesk",
+    "akira-hayashi",
+    "valkyra-froststride",
+    "storm-acrobat-sienna",
+];
 
 /**
  * Fetches anime & cel-shaded characters live from OpenGame GCD (https://characters.opengame.io/v1)
  * with CORS enabled — nothing is redistributed in the repo.
  */
-export async function fetchOpenGameAnimeCharacters(limit = 16): Promise<OpenGameCharacter[]> {
-    const res = await fetch(`https://characters.opengame.io/v1/characters?style=anime&limit=${limit}`);
+export async function fetchOpenGameAnimeCharacters(limit = 16, query = ""): Promise<OpenGameCharacter[]> {
+    const qPart = query.trim() ? `&q=${encodeURIComponent(query.trim())}` : "";
+    const res = await fetch(`https://characters.opengame.io/v1/characters?style=anime&limit=${limit}${qPart}`);
     if (!res.ok) throw new Error(`OpenGame GCD error (${res.status})`);
     const data = (await res.json()) as {
         results?: Array<{

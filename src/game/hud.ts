@@ -1,45 +1,79 @@
 import {
     getActiveHero,
+    getActiveHeroElement,
     getCustomCharacterInfo,
     getPilotYaw,
+    isRathaActive,
+    jumpPilot,
     loadOpenGameCharacter,
     onHeroChange,
     pilotPos,
+    setGlideHeld,
     setPartyMember,
     teleportPilot,
+    toggleRatha,
 } from "../pilot/actor";
-import { getCamYaw, setViewInputBlocked } from "../view";
+import { camera, getCamYaw, setViewInputBlocked } from "../view";
+import { ACHIEVEMENTS, FORGE_WEAPONS } from "./backend";
 import {
+    CURATED_OPENGAME_IDS,
     PARTY_MEMBERS,
     fetchOpenGameAnimeCharacters,
     type OpenGameCharacter,
 } from "./characters";
+import {
+    combatState,
+    getAstraCd,
+    getHeroEnergy,
+    getHeroHp,
+    getSkillCd,
+    performAstra,
+    performAttack,
+    performDodge,
+    performSkill,
+    rebuildEnemiesIfNeeded,
+    renderWorldOverlays,
+    toggleKenaSight,
+} from "./combat";
+import { BHUTAS } from "./elements";
 import { hitTestLandmark, renderMinimap, renderWorldMap } from "./map-renderer";
 import {
     advanceDialogue,
-    getActiveQuest,
-    getActiveTargets,
-    getCollectedWisps,
-    getCompletedTargets,
+    answerShastrartha,
+    closeShastrartha,
+    forgeOrEquipWeapon,
+    getActiveAct,
+    getActiveObjectiveCoords,
+    getCollectedLotuses,
     getCurrentDialogue,
     getExplorationPct,
+    getMaxStamina,
     getNearestInteractable,
-    getQuestIndex,
+    getPartyLoadout,
     getSavedHeroId,
     getVisitedWaypoints,
     isDialogueOpen,
-    isStoryComplete,
     markWaypointVisited,
     onQuestChange,
     onToast,
     resetStoryProgress,
     saveHeroId,
+    setPartySlot,
+    shastrartha,
     skipDialogue,
+    state,
     toast,
     triggerInteract,
 } from "./quests";
 import { sfx } from "./sfx";
-import { LANDMARKS, SPIRIT_WISPS, STORY_QUESTS, type WaypointId } from "./world-data";
+import {
+    BRAHMAN_ACTS,
+    ENEMY_CAMPS,
+    LANDMARKS,
+    SHASTRARTHA_QUESTIONS,
+    SOMA_LOTUSES,
+    type WaypointId,
+} from "./world-data";
 
 export interface HudController {
     update(dt: number, rawFrameMs: number): void;
@@ -47,38 +81,55 @@ export interface HudController {
 }
 
 export function initHud(): HudController {
-    // Restore saved hero palette silently
     const savedId = getSavedHeroId();
     const initialHero = PARTY_MEMBERS.find((m) => m.id === savedId) ?? PARTY_MEMBERS[0];
     setPartyMember(initialHero, false);
 
     // Elements
+    const worldOverlays = document.getElementById("world-overlays")!;
+    const kenaOverlay = document.getElementById("kena-overlay")!;
     const miniCanvas = document.getElementById("minimap-canvas") as HTMLCanvasElement;
     const miniCtx = miniCanvas.getContext("2d")!;
     const btnMinimap = document.getElementById("btn-minimap")!;
     const fpsPill = document.getElementById("fps-pill")!;
-    const wispCount = document.getElementById("wisp-count")!;
+    const lotusCount = document.getElementById("lotus-count")!;
+    const oreCount = document.getElementById("ore-count")!;
     const questTracker = document.getElementById("quest-tracker")!;
     const qtTitle = document.getElementById("qt-title")!;
     const qtSub = document.getElementById("qt-sub")!;
 
     const btnParty = document.getElementById("btn-party")!;
+    const btnForge = document.getElementById("btn-forge")!;
     const btnQuests = document.getElementById("btn-quests")!;
     const btnMap = document.getElementById("btn-map")!;
     const btnMore = document.getElementById("btn-more")!;
     const moreMenu = document.getElementById("more-menu")!;
+    const btnKenaMenu = document.getElementById("btn-kena-menu")!;
+    const btnRathaMenu = document.getElementById("btn-ratha-menu")!;
     const btnResetStory = document.getElementById("btn-reset-story")!;
 
     const partyStrip = document.getElementById("party-strip")!;
     const heroBar = document.getElementById("hero-bar")!;
+    const heroElBadge = document.getElementById("hero-el-badge")!;
     const heroBarName = document.getElementById("hero-bar-name")!;
     const heroBarLv = document.getElementById("hero-bar-lv")!;
     const heroBarHpText = document.getElementById("hero-bar-hp-text")!;
+    const heroBarFill = document.getElementById("hero-bar-fill")!;
+    const stamFill = document.getElementById("stam-fill")!;
+
+    const btnKena = document.getElementById("btn-kena")!;
+    const btnRatha = document.getElementById("btn-ratha")!;
+    const btnDodge = document.getElementById("btn-dodge")!;
+    const btnJump = document.getElementById("btn-jump")!;
+    const btnSkill = document.getElementById("btn-skill")!;
+    const btnAstra = document.getElementById("btn-astra")!;
+    const btnAttack = document.getElementById("btn-attack")!;
+    const skillCdLabel = document.getElementById("skill-cd-label")!;
+    const astraPctLabel = document.getElementById("astra-pct-label")!;
 
     const toastBanner = document.getElementById("toast-banner")!;
     const toastTitle = document.getElementById("toast-title")!;
     const toastSub = document.getElementById("toast-sub")!;
-
     const btnInteract = document.getElementById("btn-interact")!;
     const interactVerb = document.getElementById("interact-verb")!;
     const interactLabel = document.getElementById("interact-label")!;
@@ -110,43 +161,49 @@ export function initHud(): HudController {
     const panelParty = document.getElementById("panel-party")!;
     const panelOpenGame = document.getElementById("panel-opengame")!;
     const partyGrid = document.getElementById("party-grid")!;
-    const ogGrid = document.getElementById("og-grid")!;
-    const ogStatus = document.getElementById("og-status")!;
+    const ogSearch = document.getElementById("og-search") as HTMLInputElement;
+    const btnOgSearch = document.getElementById("btn-og-search")!;
     const btnOgReset = document.getElementById("btn-og-reset")!;
-    const btnOgReload = document.getElementById("btn-og-reload")!;
+    const ogStatus = document.getElementById("og-status")!;
+    const ogGrid = document.getElementById("og-grid")!;
+
+    const modalForge = document.getElementById("modal-forge")!;
+    const btnCloseForge = document.getElementById("btn-close-forge")!;
+    const forgeRes = document.getElementById("forge-res")!;
+    const forgeGrid = document.getElementById("forge-grid")!;
+    const achGrid = document.getElementById("ach-grid")!;
 
     const modalQuests = document.getElementById("modal-quests")!;
     const btnCloseQuests = document.getElementById("btn-close-quests")!;
     const qlStats = document.getElementById("ql-stats")!;
     const questLogList = document.getElementById("quest-log-list")!;
 
-    let selectedWaypoint: WaypointId = "clearing";
+    const modalDuel = document.getElementById("modal-shastrartha")!;
+    const btnCloseDuel = document.getElementById("btn-close-duel")!;
+    const duelBody = document.getElementById("duel-body")!;
+
+    let selectedWaypoint: WaypointId = "saraswati";
     let ogLoaded = false;
     let ogCache: OpenGameCharacter[] = [];
     let ogBusy = false;
     let toastTimer: number | null = null;
     let clock = 0;
-
-    // FPS smoother
     let fpsAccum = 0;
     let fpsFrames = 0;
     let fpsTimer = 0;
 
-    const anyModalOpen = () => !modalMap.hidden || !modalParty.hidden || !modalQuests.hidden;
-
-    const syncBlocked = () => {
-        setViewInputBlocked(anyModalOpen() || isDialogueOpen());
-    };
-
-    const closeMore = () => {
-        moreMenu.hidden = true;
-        btnMore.setAttribute("aria-expanded", "false");
-    };
+    const anyModalOpen = () =>
+        !modalMap.hidden || !modalParty.hidden || !modalForge.hidden || !modalQuests.hidden || !modalDuel.hidden;
+    const syncBlocked = () => setViewInputBlocked(anyModalOpen() || isDialogueOpen());
+    const closeMore = () => { moreMenu.hidden = true; btnMore.setAttribute("aria-expanded", "false"); };
 
     const closeModals = () => {
         modalMap.hidden = true;
         modalParty.hidden = true;
+        modalForge.hidden = true;
         modalQuests.hidden = true;
+        if (shastrartha.active) closeShastrartha();
+        modalDuel.hidden = true;
         closeMore();
         syncBlocked();
     };
@@ -160,53 +217,46 @@ export function initHud(): HudController {
             syncBlocked();
             if (el === modalMap) refreshMapUi();
             if (el === modalParty) renderPartyGrid();
+            if (el === modalForge) renderForge();
             if (el === modalQuests) renderQuestLog();
         }
     };
 
-    // Toast notification
     onToast((title, sub) => {
         toastTitle.textContent = title;
         toastSub.textContent = sub ?? "";
         toastSub.hidden = !sub;
         toastBanner.hidden = false;
         if (toastTimer !== null) window.clearTimeout(toastTimer);
-        toastTimer = window.setTimeout(() => {
-            toastBanner.hidden = true;
-            toastTimer = null;
-        }, 2800);
+        toastTimer = window.setTimeout(() => { toastBanner.hidden = true; toastTimer = null; }, 2900);
     });
 
-    // Party quick-swap strip + hero bar
     const renderPartyStrip = () => {
         const active = getActiveHero();
         const custom = getCustomCharacterInfo();
+        const loadout = getPartyLoadout();
         partyStrip.innerHTML = "";
-        PARTY_MEMBERS.forEach((m, idx) => {
+        loadout.forEach((m, idx) => {
+            const hpPct = Math.max(0, Math.min(100, (getHeroHp(m.id) / m.hp) * 100));
             const btn = document.createElement("button");
             btn.type = "button";
             btn.className = `party-slot${!custom && active.id === m.id ? " active" : ""}`;
-            btn.setAttribute("aria-label", `Switch to ${m.name}`);
             btn.innerHTML = `
                 <span class="party-slot-info">
                     <span class="party-slot-name">${m.name}</span>
-                    <span class="party-slot-hp"><i></i></span>
+                    <span class="party-slot-hp"><i style="width:${hpPct}%"></i></span>
                     <span class="party-slot-key">[${idx + 1}]</span>
                 </span>
-                <span class="party-avatar" style="background: linear-gradient(135deg, ${m.color}, #243043);">${m.initials}</span>
+                <span class="party-avatar" style="background:linear-gradient(135deg,${m.color},#1d243b)">${m.initials}</span>
             `;
             btn.addEventListener("click", (e) => {
                 e.stopPropagation();
                 setPartyMember(m, true);
                 saveHeroId(m.id);
-                toast(`${m.name} Deployed`, `${m.elementLabel} • ${m.title}`);
+                toast(`${m.name} • ${m.sanskritName}`, `${m.elementLabel} • ${m.title}`);
             });
             partyStrip.appendChild(btn);
         });
-
-        heroBarName.textContent = custom ? custom.name : active.name;
-        heroBarLv.textContent = custom ? "OpenGame" : `Lv. ${active.level}`;
-        heroBarHpText.textContent = `${active.hp.toLocaleString()} / ${active.hp.toLocaleString()}`;
     };
 
     const renderPartyGrid = () => {
@@ -214,47 +264,78 @@ export function initHud(): HudController {
         const custom = getCustomCharacterInfo();
         partyGrid.innerHTML = "";
         for (const m of PARTY_MEMBERS) {
-            const isCurrent = !custom && active.id === m.id;
+            const isCur = !custom && active.id === m.id;
+            const slotIdx = state.partyIds.indexOf(m.id);
             const card = document.createElement("article");
-            card.className = `hero-card${isCurrent ? " active" : ""}`;
+            card.className = `hero-card${isCur ? " active" : ""}`;
             card.innerHTML = `
                 <div class="hc-top">
-                    <div class="hc-badge" style="background: linear-gradient(135deg, ${m.color}, #243043);">${m.initials}</div>
+                    <div class="hc-badge" style="background:linear-gradient(135deg,${m.color},#1d243b)">${m.initials}</div>
                     <div>
-                        <h3 class="hc-name">${m.name}</h3>
-                        <p class="hc-sub">${m.elementLabel} &bull; ${m.title} &bull; Lv.${m.level}</p>
+                        <h3 class="hc-name">${m.name} <small style="font-weight:600;color:#6e5b34">(${"★".repeat(m.stars)})</small></h3>
+                        <p class="hc-sub">${m.elementLabel} &bull; ${m.weapon} &bull; Lv.${m.level}</p>
                     </div>
                 </div>
                 <div class="hc-stats">
                     <div><span>HP</span><b>${m.hp.toLocaleString()}</b></div>
                     <div><span>ATK</span><b>${m.atk}</b></div>
-                    <div><span>SPD</span><b>${Math.round(m.speedMul * 100)}%</b></div>
+                    <div><span>EM</span><b>${m.em}</b></div>
                 </div>
-                <p class="hc-bio">${m.bio}</p>
-                <button type="button" class="${isCurrent ? "slate-btn" : "gold-btn-sm"}">${isCurrent ? "Active" : "Deploy"}</button>
+                <p class="hc-bio"><b>Skill:</b> ${m.skillName} &bull; <b>Astra:</b> ${m.astraName}<br/>${m.bio}</p>
+                <div class="hc-actions">
+                    <button type="button" class="act-deploy ${isCur ? "slate-btn" : "gold-btn-sm"}">${isCur ? "Active" : "Deploy"}</button>
+                    ${[0, 1, 2, 3].map((s) => `<button type="button" class="slot-chip${slotIdx === s ? " in" : ""}" data-slot="${s}">S${s + 1}</button>`).join("")}
+                    ${m.openGameId ? `<button type="button" class="slot-chip act-og">OpenGame 3D</button>` : ""}
+                </div>
             `;
-            card.querySelector("button")!.addEventListener("click", () => {
+            card.querySelector(".act-deploy")!.addEventListener("click", () => {
                 setPartyMember(m, true);
                 saveHeroId(m.id);
-                toast(`${m.name} Deployed`, m.title);
+                if (slotIdx < 0) setPartySlot(0, m.id);
                 renderPartyGrid();
             });
+            card.querySelectorAll("[data-slot]").forEach((el) => {
+                el.addEventListener("click", () => {
+                    setPartySlot(Number((el as HTMLElement).dataset.slot), m.id);
+                    renderPartyStrip();
+                    renderPartyGrid();
+                });
+            });
+            const ogBtn = card.querySelector(".act-og");
+            if (ogBtn && m.openGameId) {
+                ogBtn.addEventListener("click", async () => {
+                    tabOpenGame.click();
+                    ogStatus.hidden = false;
+                    ogStatus.textContent = `Streaming ${m.openGameId} from OpenGame GCD…`;
+                    try {
+                        await loadOpenGameCharacter(m.openGameId!, m.name, (msg) => { ogStatus.textContent = msg; });
+                        ogStatus.textContent = `Loaded live OpenGame rig for ${m.name}!`;
+                        renderPartyStrip();
+                    } catch (err) {
+                        ogStatus.textContent = `Stream failed: ${err instanceof Error ? err.message : String(err)}`;
+                    }
+                });
+            }
             partyGrid.appendChild(card);
         }
     };
 
-    const loadOpenGameList = async (force = false) => {
-        if (ogLoaded && !force) return;
+    const loadOpenGameList = async (query = "") => {
         ogStatus.hidden = false;
-        ogStatus.textContent = "Loading anime characters from OpenGame GCD…";
+        ogStatus.textContent = "Loading anime rigs from characters.opengame.io…";
         ogGrid.innerHTML = "";
         try {
-            ogCache = await fetchOpenGameAnimeCharacters(16);
+            ogCache = await fetchOpenGameAnimeCharacters(16, query);
+            // Put curated mythic characters first when browsing default list
+            if (!query) {
+                ogCache.sort((a, b) => (CURATED_OPENGAME_IDS.includes(b.id) ? 1 : 0) - (CURATED_OPENGAME_IDS.includes(a.id) ? 1 : 0));
+            }
             ogLoaded = true;
-            ogStatus.hidden = true;
+            ogStatus.hidden = ogCache.length > 0;
+            if (ogCache.length === 0) ogStatus.textContent = `No matches for "${query}". Try "warrior" or blank.`;
             renderOpenGameGrid();
         } catch (err) {
-            ogStatus.textContent = `Could not reach characters.opengame.io: ${err instanceof Error ? err.message : String(err)}`;
+            ogStatus.textContent = `OpenGame unreachable: ${err instanceof Error ? err.message : String(err)}`;
         }
     };
 
@@ -265,30 +346,27 @@ export function initHud(): HudController {
             const isActive = custom?.id === c.id;
             const card = document.createElement("article");
             card.className = "og-card";
-            const roleLabel = c.roles[0] ?? c.genres[0] ?? "anime";
             card.innerHTML = `
                 <img class="og-thumb" src="${c.picture}" alt="${c.name}" loading="lazy" />
                 <div class="og-info">
                     <h4 class="og-name">${c.name}</h4>
-                    <span class="og-tags">${roleLabel}</span>
-                    <button type="button" class="${isActive ? "slate-btn" : "gold-btn-sm"}" ${ogBusy ? "disabled" : ""}>${isActive ? "Loaded" : "Load 3D"}</button>
+                    <span class="og-tags">${c.roles[0] ?? "anime"}</span>
+                    <button type="button" class="${isActive ? "slate-btn" : "gold-btn-sm"}" ${ogBusy ? "disabled" : ""}>${isActive ? "Loaded" : "Stream 3D"}</button>
                 </div>
             `;
             card.querySelector("button")!.addEventListener("click", async () => {
                 if (ogBusy) return;
                 ogBusy = true;
                 ogStatus.hidden = false;
-                ogStatus.textContent = `Preparing ${c.name}…`;
+                ogStatus.textContent = `Fetching ${c.name}…`;
                 try {
-                    await loadOpenGameCharacter(c.id, c.name, (msg) => {
-                        ogStatus.textContent = msg;
-                    });
-                    ogStatus.textContent = `${c.name} loaded live from OpenGame GCD!`;
+                    await loadOpenGameCharacter(c.id, c.name, (msg) => { ogStatus.textContent = msg; });
+                    ogStatus.textContent = `${c.name} streamed live!`;
                     toast(c.name, "Streamed from OpenGame GCD");
                     renderOpenGameGrid();
                     renderPartyStrip();
                 } catch (err) {
-                    ogStatus.textContent = `Load failed: ${err instanceof Error ? err.message : String(err)}`;
+                    ogStatus.textContent = `Failed: ${err instanceof Error ? err.message : String(err)}`;
                 } finally {
                     ogBusy = false;
                 }
@@ -297,71 +375,117 @@ export function initHud(): HudController {
         }
     };
 
-    // Map modal helpers
-    const refreshMapUi = () => {
-        const pct = getExplorationPct();
-        const wisps = getCollectedWisps().size;
-        mapStats.textContent = `Exploration ${pct}% • Wisps ${wisps}/${SPIRIT_WISPS.length}`;
+    const renderForge = () => {
+        forgeRes.textContent = `Ayas Ore: ${state.ayasOre} • Blueprints: ${state.blueprints}`;
+        forgeGrid.innerHTML = "";
+        for (const w of FORGE_WEAPONS) {
+            const owned = state.craftedWeapons.includes(w.id);
+            const eq = state.equippedWeaponId === w.id;
+            const card = document.createElement("article");
+            card.className = `hero-card${eq ? " active" : ""}`;
+            card.innerHTML = `
+                <div class="hc-top">
+                    <div class="hc-badge" style="background:${w.color};color:#161822">⚔</div>
+                    <div>
+                        <h3 class="hc-name">${w.name}</h3>
+                        <p class="hc-sub">${w.sanskrit} &bull; ${w.type}</p>
+                    </div>
+                </div>
+                <div class="hc-stats">
+                    <div><span>ATK</span><b>+${w.atkBonus}</b></div>
+                    <div><span>EM</span><b>+${w.emBonus}</b></div>
+                    <div><span>COST</span><b>${owned ? "Owned" : `${w.oreCost} Ore`}</b></div>
+                </div>
+                <p class="hc-bio">${w.lore}</p>
+                <div class="hc-actions">
+                    <button type="button" class="${eq ? "slate-btn" : "gold-btn-sm"}">${eq ? "Equipped" : owned ? "Equip" : `Forge (${w.oreCost})`}</button>
+                </div>
+            `;
+            card.querySelector("button")!.addEventListener("click", () => {
+                forgeOrEquipWeapon(w.id);
+                renderForge();
+            });
+            forgeGrid.appendChild(card);
+        }
 
+        achGrid.innerHTML = "";
+        for (const a of ACHIEVEMENTS) {
+            const got = state.achievements.includes(a.id);
+            const div = document.createElement("div");
+            div.className = `ach-card${got ? " done" : ""}`;
+            div.innerHTML = `<strong>${got ? "✓ " : "◇ "}${a.title}</strong><span>${a.desc}</span>`;
+            achGrid.appendChild(div);
+        }
+    };
+
+    const refreshMapUi = () => {
+        mapStats.textContent = `Exploration ${getExplorationPct()}% • Camps ${state.clearedCamps.length}/3`;
         const lm = LANDMARKS.find((l) => l.id === selectedWaypoint) ?? LANDMARKS[0];
         const dist = Math.hypot(lm.x - pilotPos.x, lm.z - pilotPos.z);
         mapSelName.textContent = lm.name;
         mapSelSub.textContent = lm.subtitle;
-        mapSelDist.textContent = dist < 2.2 ? "You are here" : `${Math.round(dist)} m away`;
-
+        mapSelDist.textContent = dist < 2.4 ? "Current Location" : `${Math.round(dist)} m away`;
         mapWaypointsList.innerHTML = "";
         for (const w of LANDMARKS) {
             const b = document.createElement("button");
             b.type = "button";
             b.className = `wp-row${w.id === selectedWaypoint ? " selected" : ""}`;
-            const wd = Math.round(Math.hypot(w.x - pilotPos.x, w.z - pilotPos.z));
-            b.innerHTML = `<span>${w.name}</span><span>${wd} m</span>`;
-            b.addEventListener("click", () => {
-                sfx.click();
-                selectedWaypoint = w.id;
-                refreshMapUi();
-            });
+            b.innerHTML = `<span>${w.name}</span><span>${Math.round(Math.hypot(w.x - pilotPos.x, w.z - pilotPos.z))} m</span>`;
+            b.addEventListener("click", () => { sfx.click(); selectedWaypoint = w.id; refreshMapUi(); });
             mapWaypointsList.appendChild(b);
         }
-
         renderWorldMap(
-            worldMapCtx,
-            worldMapCanvas.width,
-            pilotPos.x,
-            pilotPos.z,
-            getPilotYaw(),
-            getActiveTargets(),
-            getCollectedWisps(),
-            getVisitedWaypoints(),
-            selectedWaypoint,
-            clock
+            worldMapCtx, worldMapCanvas.width, pilotPos.x, pilotPos.z, getPilotYaw(),
+            getActiveObjectiveCoords(), getCollectedLotuses(), new Set(state.clearedCamps),
+            getVisitedWaypoints(), selectedWaypoint, clock
         );
     };
 
     const renderQuestLog = () => {
-        qlStats.textContent = `${getExplorationPct()}% Complete • Wisps ${getCollectedWisps().size}/${SPIRIT_WISPS.length}`;
-        const curIdx = getQuestIndex();
-        const doneAll = isStoryComplete();
-        const doneTargets = getCompletedTargets();
-
+        qlStats.textContent = `${getExplorationPct()}% • Score ${state.score}`;
         questLogList.innerHTML = "";
-        STORY_QUESTS.forEach((q, idx) => {
-            const status = doneAll || idx < curIdx ? "done" : idx === curIdx ? "active" : "locked";
+        BRAHMAN_ACTS.forEach((a, idx) => {
+            const status = state.completedAll || idx < state.questIndex ? "done" : idx === state.questIndex ? "active" : "locked";
             const card = document.createElement("article");
             card.className = `ql-card ${status}`;
-            const targetsHtml = q.targets
-                .map((t) => `<li>${doneTargets.has(t.id) ? "✓ " : "◇ "}${t.label}</li>`)
-                .join("");
             card.innerHTML = `
                 <div class="ql-head">
-                    <h3 class="ql-title">${q.act} &bull; ${q.title}</h3>
-                    <span class="ql-badge ${status}">${status === "done" ? "Done" : status === "active" ? "Active" : "Locked"}</span>
+                    <h3 class="ql-title">${a.act} &bull; ${a.title}</h3>
+                    <span class="ql-badge ${status}">${status}</span>
                 </div>
-                <p class="ql-sum">${q.summary}</p>
-                <ul class="ql-targets">${targetsHtml}</ul>
-                <p class="ql-reward">Reward: ${q.reward}</p>
+                <p class="ql-sum">${a.summary}</p>
             `;
             questLogList.appendChild(card);
+        });
+    };
+
+    const refreshDuel = () => {
+        if (!shastrartha.active) {
+            modalDuel.hidden = true;
+            syncBlocked();
+            return;
+        }
+        modalDuel.hidden = false;
+        syncBlocked();
+        if (shastrartha.finished) {
+            const won = shastrartha.score >= 2;
+            duelBody.innerHTML = `
+                <p class="duel-q">${won ? "Victory! Uma Haimavati smiles." : "Reflect and try again."}</p>
+                <p class="duel-msg">Score: ${shastrartha.score} / ${SHASTRARTHA_QUESTIONS.length} — ${shastrartha.lastMsg}</p>
+                <div style="margin-top:14px"><button id="btn-duel-done" class="gold-btn" type="button">${won ? "Claim Wisdom" : "Close"}</button></div>
+            `;
+            duelBody.querySelector("#btn-duel-done")!.addEventListener("click", () => { closeShastrartha(); });
+            return;
+        }
+        const q = SHASTRARTHA_QUESTIONS[shastrartha.index];
+        duelBody.innerHTML = `
+            <p class="modal-eyebrow" style="margin-bottom:6px">QUESTION ${shastrartha.index + 1} / ${SHASTRARTHA_QUESTIONS.length}</p>
+            <p class="duel-q">${q.prompt}</p>
+            <div class="duel-opts">${q.options.map((opt, idx) => `<button type="button" class="duel-opt" data-ans="${idx}">${opt}</button>`).join("")}</div>
+            ${shastrartha.lastMsg ? `<p class="duel-msg">${shastrartha.lastMsg}</p>` : ""}
+        `;
+        duelBody.querySelectorAll("[data-ans]").forEach((el) => {
+            el.addEventListener("click", () => { answerShastrartha(Number((el as HTMLElement).dataset.ans)); });
         });
     };
 
@@ -384,182 +508,127 @@ export function initHud(): HudController {
         syncBlocked();
     };
 
-    const refreshQuestHud = () => {
-        wispCount.textContent = `${getCollectedWisps().size}/${SPIRIT_WISPS.length}`;
-        const q = getActiveQuest();
-        if (!q) {
-            qtTitle.textContent = "Chronicles Complete";
-            qtSub.textContent = `Explore & collect wisps (${getCollectedWisps().size}/${SPIRIT_WISPS.length})`;
-            return;
-        }
-        const targets = getActiveTargets();
-        const primary = targets[0];
-        qtTitle.textContent = `${q.act} • ${q.title}`;
-        if (primary) {
-            const dist = Math.round(Math.hypot(primary.x - pilotPos.x, primary.z - pilotPos.z));
-            const doneCount = q.targets.length - targets.length;
-            const suffix = q.targets.length > 1 ? ` (${doneCount}/${q.targets.length})` : "";
-            qtSub.textContent = `${primary.label}${suffix} • ${dist} m`;
+    const refreshHudText = () => {
+        lotusCount.textContent = `${state.collectedLotuses.length}/${SOMA_LOTUSES.length}`;
+        oreCount.textContent = `${state.ayasOre}`;
+        const act = getActiveAct();
+        const obj = getActiveObjectiveCoords();
+        if (!act || !obj) {
+            qtTitle.textContent = "Rta Restored!";
+            qtSub.textContent = `Camps ${state.clearedCamps.length}/${ENEMY_CAMPS.length} • Score ${state.score}`;
+        } else {
+            qtTitle.textContent = `${act.act} • ${act.title}`;
+            const dist = Math.round(Math.hypot(obj.x - pilotPos.x, obj.z - pilotPos.z));
+            qtSub.textContent = `${obj.label} • ${dist} m`;
         }
         refreshDialogue();
+        refreshDuel();
     };
 
-    // Event bindings
+    // Bind buttons
     btnMinimap.addEventListener("click", (e) => { e.stopPropagation(); openModal(modalMap); });
     btnMap.addEventListener("click", (e) => { e.stopPropagation(); openModal(modalMap); });
     btnParty.addEventListener("click", (e) => { e.stopPropagation(); openModal(modalParty); });
+    btnForge.addEventListener("click", (e) => { e.stopPropagation(); openModal(modalForge); });
     btnQuests.addEventListener("click", (e) => { e.stopPropagation(); openModal(modalQuests); });
     questTracker.addEventListener("click", (e) => { e.stopPropagation(); openModal(modalQuests); });
-
     btnMore.addEventListener("click", (e) => {
         e.stopPropagation();
         const show = moreMenu.hidden;
         moreMenu.hidden = !show;
         btnMore.setAttribute("aria-expanded", String(show));
-        sfx.click();
     });
-
-    btnResetStory.addEventListener("click", () => {
-        closeMore();
-        resetStoryProgress();
-    });
+    btnKenaMenu.addEventListener("click", () => { closeMore(); toggleKenaSight(); });
+    btnRathaMenu.addEventListener("click", () => { closeMore(); toggleRatha(); });
+    btnResetStory.addEventListener("click", () => { closeMore(); resetStoryProgress(); rebuildEnemiesIfNeeded(); });
 
     btnCloseMap.addEventListener("click", closeModals);
     btnCloseParty.addEventListener("click", closeModals);
+    btnCloseForge.addEventListener("click", closeModals);
     btnCloseQuests.addEventListener("click", closeModals);
-
-    [modalMap, modalParty, modalQuests].forEach((m) => {
-        m.addEventListener("click", (e) => {
-            if (e.target === m) closeModals();
-        });
-    });
+    btnCloseDuel.addEventListener("click", closeModals);
+    [modalMap, modalParty, modalForge, modalQuests, modalDuel].forEach((m) => m.addEventListener("click", (e) => { if (e.target === m) closeModals(); }));
 
     worldMapCanvas.addEventListener("click", (e) => {
         const rect = worldMapCanvas.getBoundingClientRect();
-        const mx = ((e.clientX - rect.left) / rect.width) * worldMapCanvas.width;
-        const my = ((e.clientY - rect.top) / rect.height) * worldMapCanvas.height;
-        const hit = hitTestLandmark(mx, my, worldMapCanvas.width);
-        if (hit) {
-            sfx.click();
-            selectedWaypoint = hit.id;
-            refreshMapUi();
-        }
+        const hit = hitTestLandmark(((e.clientX - rect.left) / rect.width) * worldMapCanvas.width, ((e.clientY - rect.top) / rect.height) * worldMapCanvas.height, worldMapCanvas.width);
+        if (hit) { selectedWaypoint = hit.id; refreshMapUi(); }
     });
-
     btnTeleport.addEventListener("click", () => {
         const lm = LANDMARKS.find((l) => l.id === selectedWaypoint) ?? LANDMARKS[0];
         teleportPilot(lm.x, lm.z);
         markWaypointVisited(lm.id);
         closeModals();
-        toast("Teleported", lm.name);
+        toast("Yajna Fast Travel", lm.name);
     });
 
-    tabParty.addEventListener("click", () => {
-        tabParty.classList.add("active");
-        tabOpenGame.classList.remove("active");
-        panelParty.hidden = false;
-        panelOpenGame.hidden = true;
-        renderPartyGrid();
-    });
-    tabOpenGame.addEventListener("click", () => {
-        tabOpenGame.classList.add("active");
-        tabParty.classList.remove("active");
-        panelParty.hidden = true;
-        panelOpenGame.hidden = false;
-        void loadOpenGameList(false);
-    });
-    btnOgReload.addEventListener("click", () => void loadOpenGameList(true));
-    btnOgReset.addEventListener("click", () => {
-        setPartyMember(getActiveHero(), true);
-        ogStatus.hidden = false;
-        ogStatus.textContent = "Switched back to built-in optimized Pilot rig.";
-        renderOpenGameGrid();
-    });
+    tabParty.addEventListener("click", () => { tabParty.classList.add("active"); tabOpenGame.classList.remove("active"); panelParty.hidden = false; panelOpenGame.hidden = true; renderPartyGrid(); });
+    tabOpenGame.addEventListener("click", () => { tabOpenGame.classList.add("active"); tabParty.classList.remove("active"); panelParty.hidden = true; panelOpenGame.hidden = false; if (!ogLoaded) void loadOpenGameList(""); });
+    btnOgSearch.addEventListener("click", () => void loadOpenGameList(ogSearch.value));
+    ogSearch.addEventListener("keydown", (e) => { if (e.key === "Enter") void loadOpenGameList(ogSearch.value); });
+    btnOgReset.addEventListener("click", () => { setPartyMember(getActiveHero(), true); ogStatus.hidden = false; ogStatus.textContent = "Switched back to built-in optimized Pilot rig."; renderOpenGameGrid(); });
 
-    btnInteract.addEventListener("click", (e) => {
-        e.stopPropagation();
-        triggerInteract(pilotPos.x, pilotPos.z);
-    });
+    // Combat buttons
+    btnAttack.addEventListener("click", (e) => { e.stopPropagation(); performAttack(); });
+    btnSkill.addEventListener("click", (e) => { e.stopPropagation(); performSkill(); });
+    btnAstra.addEventListener("click", (e) => { e.stopPropagation(); performAstra(); });
+    btnKena.addEventListener("click", (e) => { e.stopPropagation(); toggleKenaSight(); });
+    btnRatha.addEventListener("click", (e) => { e.stopPropagation(); const on = toggleRatha(); toast(on ? "Ratha Summoned" : "Ratha Dismissed", on ? "1.65x Chariot Speed" : undefined); });
+    btnDodge.addEventListener("click", (e) => { e.stopPropagation(); performDodge(0, 0); });
+    btnJump.addEventListener("pointerdown", (e) => { e.stopPropagation(); jumpPilot(); setGlideHeld(true); });
+    btnJump.addEventListener("pointerup", () => setGlideHeld(false));
+    btnJump.addEventListener("pointercancel", () => setGlideHeld(false));
+    btnJump.addEventListener("pointerleave", () => setGlideHeld(false));
 
-    dialogueBox.addEventListener("click", (e) => {
-        if (e.target === btnDlgSkip) return;
-        advanceDialogue();
-    });
-    btnDlgNext.addEventListener("click", (e) => {
-        e.stopPropagation();
-        advanceDialogue();
-    });
-    btnDlgSkip.addEventListener("click", (e) => {
-        e.stopPropagation();
-        skipDialogue();
-    });
+    btnInteract.addEventListener("click", (e) => { e.stopPropagation(); triggerInteract(pilotPos.x, pilotPos.z, toggleKenaSight); });
+    dialogueBox.addEventListener("click", (e) => { if (e.target !== btnDlgSkip) advanceDialogue(); });
+    btnDlgNext.addEventListener("click", (e) => { e.stopPropagation(); advanceDialogue(); });
+    btnDlgSkip.addEventListener("click", (e) => { e.stopPropagation(); skipDialogue(); });
 
-    // Global keyboard shortcuts
+    // Global Keyboard Controls
     window.addEventListener("keydown", (e) => {
         if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-        if (e.code === "Escape") {
-            closeModals();
+        if (e.code === "Escape") { closeModals(); return; }
+        if (e.code === "Tab") { e.preventDefault(); openModal(modalMap); return; }
+        if (e.code === "KeyJ") { openModal(modalQuests); return; }
+        if (e.code === "KeyC") { openModal(modalParty); return; }
+        if (e.code === "KeyB") { openModal(modalForge); return; }
+        if (anyModalOpen()) return;
+        if (isDialogueOpen()) {
+            if (e.code === "KeyF" || e.code === "Enter") { e.preventDefault(); advanceDialogue(); }
             return;
         }
-        if (e.code === "Tab") {
-            e.preventDefault();
-            openModal(modalMap);
-            return;
-        }
-        if (e.code === "KeyJ") {
-            openModal(modalQuests);
-            return;
-        }
-        if (e.code === "KeyC") {
-            openModal(modalParty);
-            return;
-        }
-        if (e.code === "KeyF" || e.code === "Enter") {
-            if (!anyModalOpen()) {
-                if (isDialogueOpen()) {
-                    e.preventDefault();
-                    advanceDialogue();
-                } else if (triggerInteract(pilotPos.x, pilotPos.z)) {
-                    e.preventDefault();
-                }
-            }
-            return;
-        }
-        if (!anyModalOpen() && !isDialogueOpen()) {
-            const digit = ["Digit1", "Digit2", "Digit3", "Digit4"].indexOf(e.code);
-            if (digit >= 0 && PARTY_MEMBERS[digit]) {
-                const m = PARTY_MEMBERS[digit];
-                setPartyMember(m, true);
-                saveHeroId(m.id);
-                toast(`${m.name} Deployed`, `${m.elementLabel} • ${m.title}`);
-            }
+        if (e.code === "KeyF" || e.code === "Enter") { triggerInteract(pilotPos.x, pilotPos.z, toggleKenaSight); return; }
+        if (e.code === "KeyK") { performAttack(); return; }
+        if (e.code === "KeyE") { performSkill(); return; }
+        if (e.code === "KeyQ") { performAstra(); return; }
+        if (e.code === "KeyG") { toggleKenaSight(); return; }
+        if (e.code === "KeyR") { const on = toggleRatha(); toast(on ? "Ratha Summoned" : "Ratha Dismissed"); return; }
+        if (e.code === "ShiftLeft" || e.code === "ShiftRight") { performDodge(0, 0); return; }
+        const digit = ["Digit1", "Digit2", "Digit3", "Digit4"].indexOf(e.code);
+        if (digit >= 0) {
+            const loadout = getPartyLoadout();
+            const m = loadout[digit];
+            if (m) { setPartyMember(m, true); saveHeroId(m.id); toast(`${m.name} Deployed`, `${m.elementLabel} • ${m.title}`); }
         }
     });
 
     window.addEventListener("click", (e) => {
-        if (!moreMenu.hidden && !moreMenu.contains(e.target as Node) && e.target !== btnMore) {
-            closeMore();
-        }
+        if (!moreMenu.hidden && !moreMenu.contains(e.target as Node) && e.target !== btnMore) closeMore();
     });
 
-    onHeroChange(() => {
-        renderPartyStrip();
-        if (!modalParty.hidden) renderPartyGrid();
-    });
-    onQuestChange(() => {
-        refreshQuestHud();
-        if (!modalQuests.hidden) renderQuestLog();
-    });
+    onHeroChange(() => { renderPartyStrip(); if (!modalParty.hidden) renderPartyGrid(); });
+    onQuestChange(() => { refreshHudText(); if (!modalQuests.hidden) renderQuestLog(); if (!modalForge.hidden) renderForge(); });
 
     renderPartyStrip();
-    refreshQuestHud();
+    refreshHudText();
 
     return {
         closeModals,
         update(dt: number, rawFrameMs: number) {
             clock += dt;
 
-            // Live smoothed FPS counter (~2.5 Hz refresh to avoid DOM thrash)
+            // Smooth FPS pill
             fpsAccum += rawFrameMs;
             fpsFrames += 1;
             fpsTimer += rawFrameMs;
@@ -567,51 +636,60 @@ export function initHud(): HudController {
                 const fps = 1000 / Math.max(1, fpsAccum / fpsFrames);
                 fpsPill.textContent = `${fps < 10 ? fps.toFixed(1) : Math.round(fps)} FPS`;
                 fpsPill.className = `fps-pill ${fps >= 45 ? "fps-good" : fps >= 25 ? "fps-mid" : "fps-low"}`;
-                fpsAccum = 0;
-                fpsFrames = 0;
-                fpsTimer = 0;
+                fpsAccum = 0; fpsFrames = 0; fpsTimer = 0;
             }
 
-            // Minimap redraw every frame (cheap 184px 2D canvas blit)
-            renderMinimap(
-                miniCtx,
-                miniCanvas.width,
-                pilotPos.x,
-                pilotPos.z,
-                getPilotYaw(),
-                getCamYaw(),
-                getActiveTargets(),
-                getCollectedWisps(),
-                getVisitedWaypoints(),
-                clock
-            );
+            // Hero live bars & button cooldown states
+            const active = getActiveHero();
+            const el = getActiveHeroElement();
+            const custom = getCustomCharacterInfo();
+            const curHp = getHeroHp(active.id);
+            const curEn = getHeroEnergy(active.id);
+            const sCd = getSkillCd(active.id);
+            const aCd = getAstraCd(active.id);
+            const aReady = curEn >= active.astraCost && aCd <= 0;
 
+            heroElBadge.textContent = BHUTAS[el].sanskrit.toUpperCase();
+            heroElBadge.style.background = BHUTAS[el].color;
+            heroBarName.textContent = custom ? custom.name : active.name;
+            heroBarLv.textContent = custom ? "OpenGame" : `Lv.${active.level}`;
+            heroBarHpText.textContent = `${Math.round(curHp).toLocaleString()}${combatState.shieldHp > 0 ? ` +${Math.round(combatState.shieldHp)}` : ""}`;
+            heroBarFill.style.width = `${Math.max(0, Math.min(100, (curHp / active.hp) * 100))}%`;
+            stamFill.style.width = `${Math.max(0, Math.min(100, (combatState.stamina / getMaxStamina()) * 100))}%`;
+
+            skillCdLabel.textContent = sCd > 0 ? `${sCd.toFixed(1)}s` : active.skillName.split(" ")[0];
+            astraPctLabel.textContent = aCd > 0 ? `${aCd.toFixed(0)}s` : aReady ? "READY!" : `${Math.round((curEn / active.astraCost) * 100)}%`;
+            btnAstra.classList.toggle("ready", aReady);
+            btnKena.classList.toggle("active", combatState.kenaSight);
+            btnRatha.classList.toggle("active", isRathaActive());
+            kenaOverlay.hidden = !combatState.kenaSight;
+
+            // Minimap + projected 3D overlays
+            const obj = getActiveObjectiveCoords();
+            renderMinimap(
+                miniCtx, miniCanvas.width, pilotPos.x, pilotPos.z, getPilotYaw(), getCamYaw(),
+                obj, getCollectedLotuses(), new Set(state.clearedCamps), getVisitedWaypoints(), clock
+            );
             if (!modalMap.hidden) {
                 renderWorldMap(
-                    worldMapCtx,
-                    worldMapCanvas.width,
-                    pilotPos.x,
-                    pilotPos.z,
-                    getPilotYaw(),
-                    getActiveTargets(),
-                    getCollectedWisps(),
-                    getVisitedWaypoints(),
-                    selectedWaypoint,
-                    clock
+                    worldMapCtx, worldMapCanvas.width, pilotPos.x, pilotPos.z, getPilotYaw(),
+                    obj, getCollectedLotuses(), new Set(state.clearedCamps), getVisitedWaypoints(), selectedWaypoint, clock
                 );
             }
-
-            // Live distance text in quest tracker
-            const q = getActiveQuest();
-            const primary = getActiveTargets()[0];
-            if (q && primary) {
-                const dist = Math.round(Math.hypot(primary.x - pilotPos.x, primary.z - pilotPos.z));
-                const doneCount = q.targets.length - getActiveTargets().length;
-                const suffix = q.targets.length > 1 ? ` (${doneCount}/${q.targets.length})` : "";
-                qtSub.textContent = `${primary.label}${suffix} • ${dist} m`;
+            if (!anyModalOpen()) {
+                renderWorldOverlays(worldOverlays, camera);
+            } else {
+                worldOverlays.innerHTML = "";
             }
 
-            // Contextual interact button
+            // Live tracker distance
+            const act = getActiveAct();
+            if (act && obj) {
+                const dist = Math.round(Math.hypot(obj.x - pilotPos.x, obj.z - pilotPos.z));
+                qtSub.textContent = `${obj.label} • ${dist} m`;
+            }
+
+            // Contextual Interact button
             if (!anyModalOpen() && !isDialogueOpen()) {
                 const opt = getNearestInteractable(pilotPos.x, pilotPos.z);
                 if (opt) {

@@ -25,10 +25,16 @@ import {
 import { scene } from "clay";
 import { landHeight } from "../field/land";
 import { flare } from "../fx/magic";
-import { LANDMARKS, NPC_LYRA, SPIRIT_WISPS, type QuestTarget } from "./world-data";
+import {
+    AYAS_ORES,
+    NPC_UMA,
+    PUZZLE_BRAZIERS,
+    SOMA_LOTUSES,
+    YAKSHA_POS,
+} from "./world-data";
 
 const root = new Group();
-root.name = "WorldProps";
+root.name = "BrahmanWorldProps";
 scene.add(root);
 
 const gradData = new Uint8Array([122, 204, 255]);
@@ -38,409 +44,261 @@ toonGrad.magFilter = NearestFilter;
 toonGrad.generateMipmaps = false;
 toonGrad.needsUpdate = true;
 
-function toonMat(color: string, emissive = "#000000", emissiveIntensity = 0): MeshToonMaterial {
-    return new MeshToonMaterial({
-        color,
-        emissive,
-        emissiveIntensity,
-        gradientMap: toonGrad,
-    });
+function toonMat(color: string): MeshToonMaterial {
+    return new MeshToonMaterial({ color, gradientMap: toonGrad });
 }
 
-function addOutline(mesh: Mesh, thickness = 1.04, color = "#243043"): void {
+function addOutline(mesh: Mesh, thickness = 1.04, color = "#202438"): void {
     const out = new Mesh(mesh.geometry, new MeshBasicMaterial({ color, side: BackSide }));
     out.scale.setScalar(thickness);
     mesh.add(out);
 }
 
-function makeLyraFaceTexture(): CanvasTexture {
+function makeUmaFaceTexture(): CanvasTexture {
     const c = document.createElement("canvas");
     c.width = 256;
     c.height = 256;
     const g = c.getContext("2d")!;
-    g.fillStyle = "#fce7d6";
+    g.fillStyle = "#fae0cc";
     g.fillRect(0, 0, 256, 256);
-
-    // Subtle upper forehead blush & rosy cheeks
-    g.fillStyle = "rgba(244, 152, 146, 0.32)";
+    // Golden bindi tilak on forehead
+    g.fillStyle = "#f2bf49";
     g.beginPath();
-    g.ellipse(84, 152, 20, 9, 0, 0, Math.PI * 2);
-    g.ellipse(172, 152, 20, 9, 0, 0, Math.PI * 2);
+    g.arc(128, 108, 4.8, 0, Math.PI * 2);
     g.fill();
-
-    // Soft anime eyebrows
-    g.strokeStyle = "#5b3b2e";
-    g.lineWidth = 4;
-    g.lineCap = "round";
+    g.fillStyle = "rgba(244, 150, 140, 0.34)";
     g.beginPath();
-    g.moveTo(68, 96);
-    g.quadraticCurveTo(88, 88, 108, 97);
-    g.moveTo(148, 97);
-    g.quadraticCurveTo(168, 88, 188, 96);
+    g.ellipse(104, 150, 12, 6, 0, 0, Math.PI * 2);
+    g.ellipse(152, 150, 12, 6, 0, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = "#2b2024";
+    g.lineWidth = 3.5;
+    g.beginPath();
+    g.moveTo(96, 114);
+    g.quadraticCurveTo(108, 108, 118, 115);
+    g.moveTo(138, 115);
+    g.quadraticCurveTo(148, 108, 160, 114);
     g.stroke();
-
-    // Stylized teal anime eyes with lashes and highlights
-    for (const ex of [88, 168]) {
-        g.fillStyle = "#ffffff";
+    for (const ex of [108, 148]) {
+        g.fillStyle = "#fff";
         g.beginPath();
-        g.ellipse(ex, 128, 18, 22, 0, 0, Math.PI * 2);
+        g.ellipse(ex, 134, 10, 14, 0, 0, Math.PI * 2);
         g.fill();
-        g.fillStyle = "#2b7b94";
+        g.fillStyle = "#2b74a8";
         g.beginPath();
-        g.ellipse(ex, 130, 14, 18, 0, 0, Math.PI * 2);
+        g.ellipse(ex, 136, 8, 12, 0, 0, Math.PI * 2);
         g.fill();
-        g.fillStyle = "#5ccce6";
+        g.fillStyle = "#162030";
         g.beginPath();
-        g.ellipse(ex, 137, 10, 8, 0, 0, Math.PI * 2);
+        g.ellipse(ex, 135, 4.2, 6, 0, 0, Math.PI * 2);
         g.fill();
-        g.fillStyle = "#162632";
+        g.fillStyle = "#fff";
         g.beginPath();
-        g.ellipse(ex, 129, 7, 9, 0, 0, Math.PI * 2);
+        g.arc(ex - 3, 130, 3.2, 0, Math.PI * 2);
         g.fill();
-        g.fillStyle = "#ffffff";
+        g.fillStyle = "#1c1c28";
         g.beginPath();
-        g.arc(ex - 5, 120, 5.5, 0, Math.PI * 2);
-        g.fill();
-        g.beginPath();
-        g.arc(ex + 5, 138, 2.8, 0, Math.PI * 2);
-        g.fill();
-        g.fillStyle = "#1e2736";
-        g.beginPath();
-        g.moveTo(ex - 20, 114);
-        g.quadraticCurveTo(ex, 102, ex + 20, 114);
-        g.lineTo(ex + 18, 121);
-        g.quadraticCurveTo(ex, 110, ex - 18, 121);
+        g.moveTo(ex - 11, 124);
+        g.quadraticCurveTo(ex, 116, ex + 11, 124);
+        g.lineTo(ex + 10, 128);
+        g.quadraticCurveTo(ex, 121, ex - 10, 128);
         g.closePath();
         g.fill();
     }
-    // Cute nose dot & warm smile
-    g.fillStyle = "#d99d88";
+    g.strokeStyle = "#a2524c";
+    g.lineWidth = 3;
     g.beginPath();
-    g.arc(128, 150, 2.2, 0, Math.PI * 2);
-    g.fill();
-    g.strokeStyle = "#8a5648";
-    g.lineWidth = 4;
-    g.beginPath();
-    g.arc(128, 160, 15, 0.25, Math.PI - 0.25);
+    g.arc(128, 160, 10, 0.25, Math.PI - 0.25);
     g.stroke();
-
     const t = new CanvasTexture(c);
     t.colorSpace = SRGBColorSpace;
     return t;
 }
 
-/* ---------- NPC Lyra (Stylized Anime Archivist) ---------- */
-const lyraGroup = new Group();
-lyraGroup.name = "NPC_Lyra";
-lyraGroup.position.set(NPC_LYRA.x, landHeight(NPC_LYRA.x, NPC_LYRA.z), NPC_LYRA.z);
-// Face smoothly toward the player spawn clearing (0, 7.8)
-lyraGroup.rotation.y = Math.atan2(-NPC_LYRA.x, 7.8 - NPC_LYRA.z);
+/* ---------- NPC: Uma Haimavati (Golden-Robed Goddess of Wisdom) ---------- */
+const umaGroup = new Group();
+umaGroup.name = "NPC_Uma";
+umaGroup.position.set(NPC_UMA.x, landHeight(NPC_UMA.x, NPC_UMA.z), NPC_UMA.z);
+umaGroup.rotation.y = Math.atan2(-NPC_UMA.x, 7.8 - NPC_UMA.z);
 
-// Boots / legs
-for (const lx of [-0.09, 0.09]) {
-    const boot = new Mesh(new CylinderGeometry(0.055, 0.062, 0.42, 8), toonMat("#323a48"));
-    boot.position.set(lx, 0.21, 0);
-    boot.castShadow = true;
-    addOutline(boot, 1.06);
-    lyraGroup.add(boot);
+const sariBase = new Mesh(new ConeGeometry(0.34, 0.88, 14), toonMat("#f5d47a"));
+sariBase.position.y = 0.52;
+sariBase.castShadow = true;
+addOutline(sariBase, 1.04);
+umaGroup.add(sariBase);
+
+const sariTrim = new Mesh(new TorusGeometry(0.32, 0.025, 6, 18), toonMat("#c94f3d"));
+sariTrim.rotation.x = Math.PI / 2;
+sariTrim.position.y = 0.2;
+umaGroup.add(sariTrim);
+
+const blouse = new Mesh(new CylinderGeometry(0.13, 0.16, 0.4, 12), toonMat("#fff6e0"));
+blouse.position.y = 1.08;
+blouse.castShadow = true;
+addOutline(blouse, 1.05);
+umaGroup.add(blouse);
+
+const stole = new Mesh(new ConeGeometry(0.28, 0.42, 12, 1, true), toonMat("#3d82b0"));
+stole.material.side = DoubleSide;
+stole.position.y = 1.1;
+umaGroup.add(stole);
+
+for (const s of [-1, 1]) {
+    const arm = new Mesh(new CylinderGeometry(0.038, 0.048, 0.36, 8), toonMat("#fae0cc"));
+    arm.position.set(s * 0.2, 1.02, 0.04);
+    arm.rotation.z = s * 0.22;
+    umaGroup.add(arm);
 }
 
-// Layered scholar dress & gold trim
-const innerSkirt = new Mesh(new ConeGeometry(0.32, 0.72, 14), toonMat("#f5eedc"));
-innerSkirt.position.y = 0.62;
-innerSkirt.castShadow = true;
-addOutline(innerSkirt, 1.04);
-lyraGroup.add(innerSkirt);
+const umaHead = new Mesh(new SphereGeometry(0.165, 20, 16), new MeshToonMaterial({ map: makeUmaFaceTexture(), gradientMap: toonGrad }));
+umaHead.position.y = 1.44;
+umaHead.rotation.y = -Math.PI / 2;
+umaHead.castShadow = true;
+addOutline(umaHead, 1.04);
+umaGroup.add(umaHead);
 
-const skirtTrim = new Mesh(new TorusGeometry(0.31, 0.022, 6, 18), toonMat("#d4b16a"));
-skirtTrim.rotation.x = Math.PI / 2;
-skirtTrim.position.y = 0.28;
-lyraGroup.add(skirtTrim);
+const umaHair = new Mesh(new SphereGeometry(0.18, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.48), toonMat("#1d243b"));
+umaHair.position.y = 1.46;
+umaHair.rotation.x = -0.34;
+umaGroup.add(umaHair);
 
-const outerTabard = new Mesh(new ConeGeometry(0.34, 0.56, 12, 1, true), toonMat("#2c6f89"));
-outerTabard.material.side = DoubleSide;
-outerTabard.position.y = 0.7;
-outerTabard.castShadow = true;
-lyraGroup.add(outerTabard);
+const umaHalo = new Mesh(new TorusGeometry(0.32, 0.022, 6, 24), new MeshBasicMaterial({ color: "#f6cf6c" }));
+umaHalo.position.set(0, 1.5, -0.18);
+umaGroup.add(umaHalo);
 
-const waistRibbon = new Mesh(new TorusGeometry(0.18, 0.036, 8, 16), toonMat("#d4b16a"));
-waistRibbon.rotation.x = Math.PI / 2;
-waistRibbon.position.y = 0.92;
-lyraGroup.add(waistRibbon);
+const umaDiamond = new Mesh(new OctahedronGeometry(0.12, 0), new MeshBasicMaterial({ color: "#ffe07d" }));
+umaDiamond.position.set(0, 2.08, 0);
+umaGroup.add(umaDiamond);
+root.add(umaGroup);
 
-// Fitted ivory tunic + dark slate shoulder cape
-const torso = new Mesh(new CylinderGeometry(0.13, 0.16, 0.36, 12), toonMat("#f7f1e1"));
-torso.position.y = 1.08;
-torso.castShadow = true;
-addOutline(torso, 1.05);
-lyraGroup.add(torso);
+/* ---------- Prologue: The Radiant Yaksha & Blade of Grass ---------- */
+const yakshaGroup = new Group();
+yakshaGroup.name = "TheYaksha";
+yakshaGroup.position.set(YAKSHA_POS.x, landHeight(YAKSHA_POS.x, YAKSHA_POS.z), YAKSHA_POS.z);
 
-const cape = new Mesh(new ConeGeometry(0.28, 0.34, 12, 1, true), toonMat("#243952"));
-cape.material.side = DoubleSide;
-cape.position.y = 1.12;
-cape.castShadow = true;
-lyraGroup.add(cape);
+const yakshaCoreMat = new MeshBasicMaterial({ color: "#fff1b8", transparent: true, opacity: 0.72, blending: AdditiveBlending });
+const yakshaBody = new Mesh(new OctahedronGeometry(0.72, 1), yakshaCoreMat);
+yakshaBody.position.y = 2.1;
+yakshaBody.scale.set(0.85, 1.55, 0.85);
+yakshaGroup.add(yakshaBody);
 
-const collarTrim = new Mesh(new TorusGeometry(0.125, 0.02, 6, 14), toonMat("#d4b16a"));
-collarTrim.rotation.x = Math.PI / 2;
-collarTrim.position.y = 1.24;
-lyraGroup.add(collarTrim);
+const yakshaRing1 = new Mesh(new TorusGeometry(1.15, 0.035, 8, 28), new MeshBasicMaterial({ color: "#f7ce68", transparent: true, opacity: 0.85 }));
+yakshaRing1.position.y = 2.1;
+yakshaGroup.add(yakshaRing1);
 
-// Arms + sleeves
-const armL = new Mesh(new CylinderGeometry(0.042, 0.055, 0.36, 8), toonMat("#2c6f89"));
-armL.position.set(-0.2, 1.04, 0.02);
-armL.rotation.z = -0.18;
-armL.castShadow = true;
-addOutline(armL, 1.06);
-lyraGroup.add(armL);
+const yakshaRing2 = new Mesh(new TorusGeometry(1.42, 0.022, 6, 32), new MeshBasicMaterial({ color: "#80e6ff", transparent: true, opacity: 0.7 }));
+yakshaRing2.position.y = 2.1;
+yakshaRing2.rotation.x = Math.PI / 3;
+yakshaGroup.add(yakshaRing2);
 
-const handL = new Mesh(new SphereGeometry(0.038, 8, 8), toonMat("#fce7d6"));
-handL.position.set(-0.23, 0.85, 0.02);
-lyraGroup.add(handL);
+// The single legendary blade of grass
+const grassPedestal = new Mesh(new RingGeometry(0.55, 0.7, 20), new MeshBasicMaterial({ color: "#f5d478", side: DoubleSide, transparent: true, opacity: 0.7 }));
+grassPedestal.rotation.x = -Math.PI / 2;
+grassPedestal.position.y = 0.06;
+yakshaGroup.add(grassPedestal);
 
-const armR = new Mesh(new CylinderGeometry(0.042, 0.055, 0.38, 8), toonMat("#2c6f89"));
-armR.position.set(0.22, 1.05, 0.08);
-armR.rotation.z = 0.24;
-armR.rotation.x = -0.35;
-armR.castShadow = true;
-addOutline(armR, 1.06);
-lyraGroup.add(armR);
+const blade = new Mesh(new ConeGeometry(0.055, 0.85, 4), new MeshBasicMaterial({ color: "#b6ff7d" }));
+blade.position.y = 0.44;
+yakshaGroup.add(blade);
+root.add(yakshaGroup);
 
-const handR = new Mesh(new SphereGeometry(0.038, 8, 8), toonMat("#fce7d6"));
-handR.position.set(0.32, 0.96, 0.16);
-lyraGroup.add(handR);
+/* ---------- First Yajna Waypoint Fire Altar (Saraswati Riverbank) ---------- */
+const yajnaGroup = new Group();
+yajnaGroup.position.set(-2.4, landHeight(-2.4, 6.2), 6.2);
+const yBase = new Mesh(new CylinderGeometry(0.88, 1.05, 0.34, 8), toonMat("#8f7858"));
+yBase.position.y = 0.17;
+yBase.castShadow = true;
+addOutline(yBase, 1.03);
+yajnaGroup.add(yBase);
+const yBowl = new Mesh(new CylinderGeometry(0.55, 0.38, 0.38, 8), toonMat("#6e4d2e"));
+yBowl.position.y = 0.52;
+addOutline(yBowl, 1.04);
+yajnaGroup.add(yBowl);
+const yFlame = new Mesh(new OctahedronGeometry(0.26, 0), new MeshBasicMaterial({ color: "#ff9a42" }));
+yFlame.scale.set(0.8, 1.5, 0.8);
+yFlame.position.y = 1.05;
+yajnaGroup.add(yFlame);
+root.add(yajnaGroup);
 
-// Neck + anime head
-const neck = new Mesh(new CylinderGeometry(0.052, 0.06, 0.11, 8), toonMat("#fce7d6"));
-neck.position.y = 1.29;
-lyraGroup.add(neck);
+/* ---------- Naimisharanya Shrine + 3 Homa Braziers (Agni + Vayu Puzzle) ---------- */
+const shrineGroup = new Group();
+shrineGroup.position.set(-5.8, landHeight(-5.8, -16.8), -16.8);
+const shrineAltar = new Mesh(new CylinderGeometry(1.5, 1.8, 0.28, 8), toonMat("#7c725e"));
+shrineAltar.position.y = 0.14;
+shrineAltar.receiveShadow = true;
+addOutline(shrineAltar, 1.03);
+shrineGroup.add(shrineAltar);
+const shrineRing = new Mesh(new TorusGeometry(1.25, 0.045, 6, 24), toonMat("#d4b16a"));
+shrineRing.rotation.x = Math.PI / 2;
+shrineRing.position.y = 0.3;
+shrineGroup.add(shrineRing);
+const shrineChest = new Mesh(new OctahedronGeometry(0.36, 0), new MeshBasicMaterial({ color: "#f8d472" }));
+shrineChest.position.y = 1.3;
+shrineGroup.add(shrineChest);
+root.add(shrineGroup);
 
-const head = new Mesh(
-    new SphereGeometry(0.165, 20, 16),
-    new MeshToonMaterial({ map: makeLyraFaceTexture(), gradientMap: toonGrad })
-);
-head.position.y = 1.44;
-head.rotation.y = -Math.PI / 2;
-head.castShadow = true;
-addOutline(head, 1.045);
-lyraGroup.add(head);
-
-// Layered warm chestnut hair (crown tilted slightly back so bangs frame her forehead instead of covering her eyes)
-const hairCrown = new Mesh(new SphereGeometry(0.178, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.48), toonMat("#704431"));
-hairCrown.position.y = 1.46;
-hairCrown.rotation.x = -0.32;
-addOutline(hairCrown, 1.04);
-lyraGroup.add(hairCrown);
-
-const hairBack = new Mesh(new ConeGeometry(0.17, 0.44, 10), toonMat("#704431"));
-hairBack.position.set(0, 1.27, -0.12);
-hairBack.rotation.x = -0.32;
-addOutline(hairBack, 1.04);
-lyraGroup.add(hairBack);
-
-for (const sx of [-0.155, 0.155]) {
-    const lock = new Mesh(new ConeGeometry(0.048, 0.34, 8), toonMat("#704431"));
-    lock.position.set(sx, 1.31, 0.01);
-    lock.rotation.z = sx > 0 ? -0.06 : 0.06;
-    addOutline(lock, 1.05);
-    lyraGroup.add(lock);
-}
-
-// Cute scholar beret with gold badge
-const beret = new Mesh(new CylinderGeometry(0.185, 0.165, 0.08, 14), toonMat("#243952"));
-beret.position.set(-0.02, 1.61, -0.02);
-beret.rotation.z = 0.16;
-beret.rotation.x = -0.12;
-addOutline(beret, 1.04);
-lyraGroup.add(beret);
-
-const beretRim = new Mesh(new TorusGeometry(0.162, 0.015, 6, 16), toonMat("#d4b16a"));
-beretRim.position.set(-0.02, 1.57, -0.02);
-beretRim.rotation.x = Math.PI / 2 - 0.12;
-beretRim.rotation.y = 0.16;
-lyraGroup.add(beretRim);
-
-// Archivist staff with luminous cyan crystal & halo
-const staff = new Mesh(new CylinderGeometry(0.019, 0.024, 1.56, 8), toonMat("#6f4f32"));
-staff.position.set(0.36, 0.78, 0.16);
-staff.rotation.z = -0.05;
-staff.castShadow = true;
-lyraGroup.add(staff);
-
-const staffRing = new Mesh(new TorusGeometry(0.13, 0.018, 6, 14), toonMat("#d4b16a"));
-staffRing.position.set(0.4, 1.62, 0.16);
-lyraGroup.add(staffRing);
-
-const staffOrb = new Mesh(new OctahedronGeometry(0.075, 0), new MeshBasicMaterial({ color: "#68e6ff" }));
-staffOrb.position.set(0.4, 1.62, 0.16);
-lyraGroup.add(staffOrb);
-
-const lyraDiamond = new Mesh(
-    new OctahedronGeometry(0.13, 0),
-    new MeshBasicMaterial({ color: "#f8d472" })
-);
-lyraDiamond.position.set(0, 2.08, 0);
-lyraGroup.add(lyraDiamond);
-
-root.add(lyraGroup);
-
-/* ---------- Detailed Echo Stones & Golden Tree Shrine ---------- */
-interface StoneVisual {
-    id: string;
-    group: Group;
-    crystal: Mesh;
-    ring: Mesh;
-    shards: Mesh[];
-    crystalMat: MeshBasicMaterial;
-    ringMat: MeshBasicMaterial;
-    x: number;
-    z: number;
-}
-const stones = new Map<string, StoneVisual>();
-
-function createStonePedestal(id: string, x: number, z: number, tall = false): void {
+export const brazierMeshes = new Map<string, { group: Group; flame: Mesh; mat: MeshBasicMaterial }>();
+for (const b of PUZZLE_BRAZIERS) {
     const g = new Group();
-    g.position.set(x, landHeight(x, z), z);
-
-    const step1 = new Mesh(
-        new CylinderGeometry(tall ? 1.55 : 0.88, tall ? 1.82 : 1.08, tall ? 0.22 : 0.24, 8),
-        toonMat(tall ? "#787266" : "#6c7570")
-    );
-    step1.position.y = 0.11;
-    step1.castShadow = true;
-    step1.receiveShadow = true;
-    addOutline(step1, 1.03);
-    g.add(step1);
-
-    const step2 = new Mesh(
-        new CylinderGeometry(tall ? 1.05 : 0.56, tall ? 1.25 : 0.68, 0.18, 8),
-        toonMat(tall ? "#8c816d" : "#5e6865")
-    );
-    step2.position.y = 0.3;
-    step2.castShadow = true;
-    addOutline(step2, 1.03);
-    g.add(step2);
-
-    const collar = new Mesh(
-        new TorusGeometry(tall ? 0.72 : 0.42, tall ? 0.045 : 0.032, 6, 16),
-        toonMat("#d4b16a")
-    );
-    collar.rotation.x = Math.PI / 2;
-    collar.position.y = 0.41;
-    g.add(collar);
-
-    // Three carved obelisk fins around the core crystal
-    const fins = tall ? 4 : 3;
-    for (let i = 0; i < fins; i++) {
-        const ang = (i / fins) * Math.PI * 2;
-        const fin = new Mesh(new ConeGeometry(tall ? 0.18 : 0.12, tall ? 1.15 : 0.78, 5), toonMat("#55605e"));
-        fin.position.set(Math.cos(ang) * (tall ? 0.76 : 0.44), tall ? 0.72 : 0.56, Math.sin(ang) * (tall ? 0.76 : 0.44));
-        fin.rotation.z = -Math.cos(ang) * 0.16;
-        fin.rotation.x = Math.sin(ang) * 0.16;
-        fin.castShadow = true;
-        addOutline(fin, 1.04);
-        g.add(fin);
-    }
-
-    const crystalMat = new MeshBasicMaterial({ color: "#60c9e8" });
-    const crystal = new Mesh(new OctahedronGeometry(tall ? 0.34 : 0.24, 0), crystalMat);
-    crystal.position.y = tall ? 1.82 : 1.48;
-    crystal.scale.set(0.82, 1.55, 0.82);
-    g.add(crystal);
-
-    const shards: Mesh[] = [];
-    for (let i = 0; i < 2; i++) {
-        const sh = new Mesh(new OctahedronGeometry(tall ? 0.12 : 0.085, 0), crystalMat);
-        sh.position.y = tall ? 1.82 : 1.48;
-        g.add(sh);
-        shards.push(sh);
-    }
-
-    const ringMat = new MeshBasicMaterial({ color: "#d4b16a", side: DoubleSide, transparent: true, opacity: 0.55 });
-    const ring = new Mesh(new RingGeometry(tall ? 1.65 : 1.02, tall ? 1.88 : 1.16, 24), ringMat);
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.04;
-    g.add(ring);
-
+    g.position.set(b.x, landHeight(b.x, b.z), b.z);
+    const stand = new Mesh(new CylinderGeometry(0.38, 0.5, 0.72, 6), toonMat("#5f5a50"));
+    stand.position.y = 0.36;
+    stand.castShadow = true;
+    addOutline(stand, 1.04);
+    g.add(stand);
+    const rim = new Mesh(new TorusGeometry(0.38, 0.04, 6, 12), toonMat("#c98e3b"));
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = 0.73;
+    g.add(rim);
+    const mat = new MeshBasicMaterial({ color: "#5c6d7d" });
+    const flame = new Mesh(new OctahedronGeometry(0.24, 0), mat);
+    flame.scale.set(0.85, 1.5, 0.85);
+    flame.position.y = 1.05;
+    g.add(flame);
     root.add(g);
-    stones.set(id, { id, group: g, crystal, ring, shards, crystalMat, ringMat, x, z });
+    brazierMeshes.set(b.id, { group: g, flame, mat });
 }
 
-createStonePedestal("stone_west", -7.8, 1.8);
-createStonePedestal("stone_east", 8.6, 5.0);
-createStonePedestal("stone_north", -11.4, -12.6);
-createStonePedestal("golden_shrine", -5.8, -16.8, true);
-
-/* ---------- Waystone Rings (offset clearing pin so it never blocks Lyra!) ---------- */
-const wayCrystals: Mesh[] = [];
-for (const lm of LANDMARKS) {
-    if (lm.id === "west_stone" || lm.id === "golden_tree") continue;
-    const isStart = lm.kind === "waystone";
-    const wx = isStart ? -2.4 : lm.x;
-    const wz = isStart ? 6.2 : lm.z;
-
+/* ---------- 6 Soma Lotuses ---------- */
+const lotusVisuals: Array<{ id: string; group: Group; x: number; z: number; phase: number }> = [];
+for (let i = 0; i < SOMA_LOTUSES.length; i++) {
+    const l = SOMA_LOTUSES[i];
     const g = new Group();
-    g.position.set(wx, landHeight(wx, wz), wz);
-
-    const ring = new Mesh(
-        new RingGeometry(0.62, 0.76, 20),
-        new MeshBasicMaterial({ color: "#49c6e5", side: DoubleSide, transparent: true, opacity: 0.45 })
-    );
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.04;
-    g.add(ring);
-
-    if (lm.kind === "overlook" || lm.kind === "grove" || isStart) {
-        const pin = new Mesh(
-            new OctahedronGeometry(0.14, 0),
-            new MeshBasicMaterial({ color: "#5be0ff" })
-        );
-        pin.position.set(0, 1.05, 0);
-        pin.scale.set(0.75, 1.65, 0.75);
-        g.add(pin);
-        wayCrystals.push(pin);
-    }
-    root.add(g);
-}
-
-/* ---------- 6 Collectible Spirit Wisps ---------- */
-interface WispVisual {
-    id: string;
-    group: Group;
-    orb: Mesh;
-    halo: Mesh;
-    x: number;
-    z: number;
-    phase: number;
-}
-const wisps: WispVisual[] = [];
-for (let i = 0; i < SPIRIT_WISPS.length; i++) {
-    const w = SPIRIT_WISPS[i];
-    const g = new Group();
-    g.position.set(w.x, landHeight(w.x, w.z), w.z);
-    const orb = new Mesh(new IcosahedronGeometry(0.19, 0), new MeshBasicMaterial({ color: "#9af5b3" }));
-    orb.position.y = 1.05;
+    g.position.set(l.x, landHeight(l.x, l.z), l.z);
+    const orb = new Mesh(new IcosahedronGeometry(0.18, 0), new MeshBasicMaterial({ color: "#ff9ed4" }));
+    orb.position.y = 0.95;
     g.add(orb);
-    const halo = new Mesh(
-        new TorusGeometry(0.32, 0.025, 6, 16),
-        new MeshBasicMaterial({ color: "#f6db79", transparent: true, opacity: 0.8 })
-    );
-    halo.position.y = 1.05;
-    g.add(halo);
+    const petals = new Mesh(new TorusGeometry(0.28, 0.032, 6, 8), new MeshBasicMaterial({ color: "#ffe08a" }));
+    petals.rotation.x = Math.PI / 2;
+    petals.position.y = 0.95;
+    g.add(petals);
     root.add(g);
-    wisps.push({ id: w.id, group: g, orb, halo, x: w.x, z: w.z, phase: i * 1.1 });
+    lotusVisuals.push({ id: l.id, group: g, x: l.x, z: l.z, phase: i * 0.9 });
 }
 
-/* ---------- Subtle Fresnel-softened Vertical Quest Beacon (never washes out NPCs!) ---------- */
+/* ---------- 5 Ayas Ore Veins ---------- */
+export const oreVisuals: Array<{ id: string; group: Group; x: number; z: number }> = [];
+for (const o of AYAS_ORES) {
+    const g = new Group();
+    g.position.set(o.x, landHeight(o.x, o.z), o.z);
+    const rock = new Mesh(new IcosahedronGeometry(0.46, 0), toonMat("#54524a"));
+    rock.scale.set(1.15, 0.78, 1.05);
+    rock.position.y = 0.25;
+    rock.castShadow = true;
+    addOutline(rock, 1.04);
+    g.add(rock);
+    const vein = new Mesh(new OctahedronGeometry(0.22, 0), new MeshBasicMaterial({ color: "#e5b557" }));
+    vein.position.set(0.12, 0.52, 0.14);
+    g.add(vein);
+    root.add(g);
+    oreVisuals.push({ id: o.id, group: g, x: o.x, z: o.z });
+}
+
+/* ---------- Subtle Fresnel Objective Beacon ---------- */
 const beaconMat = new ShaderMaterial({
-    uniforms: {
-        uColor: { value: new Color("#f6cf6c") },
-        uTime: { value: 0 },
-    },
+    uniforms: { uColor: { value: new Color("#f6cf6c") }, uTime: { value: 0 } },
     vertexShader: `
-        varying vec2 vUv;
-        varying vec3 vNorm;
-        varying vec3 vViewDir;
+        varying vec2 vUv; varying vec3 vNorm; varying vec3 vViewDir;
         void main() {
             vUv = uv;
             vec4 wp = modelMatrix * vec4(position, 1.0);
@@ -450,17 +308,12 @@ const beaconMat = new ShaderMaterial({
         }
     `,
     fragmentShader: `
-        uniform vec3 uColor;
-        uniform float uTime;
-        varying vec2 vUv;
-        varying vec3 vNorm;
-        varying vec3 vViewDir;
+        uniform vec3 uColor; uniform float uTime;
+        varying vec2 vUv; varying vec3 vNorm; varying vec3 vViewDir;
         void main() {
-            // Soft outer rim + steep sky fade so the NPC inside remains crystal clear.
             float vertical = pow(1.0 - vUv.y, 2.2) * smoothstep(0.0, 0.14, vUv.y);
             float rim = pow(abs(dot(normalize(vNorm), normalize(vViewDir))), 1.4);
-            float pulse = 0.72 + 0.28 * sin(uTime * 2.6 - vUv.y * 7.0);
-            float alpha = vertical * rim * pulse * 0.20;
+            float alpha = vertical * rim * (0.72 + 0.28 * sin(uTime * 2.6 - vUv.y * 7.0)) * 0.19;
             gl_FragColor = vec4(uColor, alpha);
         }
     `,
@@ -470,35 +323,25 @@ const beaconMat = new ShaderMaterial({
     side: DoubleSide,
 });
 const beaconGroup = new Group();
-const beaconBeam = new Mesh(new CylinderGeometry(0.18, 0.48, 13, 16, 1, true), beaconMat);
-beaconBeam.position.y = 6.5;
+const beaconBeam = new Mesh(new CylinderGeometry(0.18, 0.48, 12, 16, 1, true), beaconMat);
+beaconBeam.position.y = 6.0;
 beaconGroup.add(beaconBeam);
-const beaconRing = new Mesh(
-    new RingGeometry(0.68, 0.82, 24),
-    new MeshBasicMaterial({ color: "#f6cf6c", side: DoubleSide, transparent: true, opacity: 0.55 })
-);
-beaconRing.rotation.x = -Math.PI / 2;
-beaconRing.position.y = 0.05;
-beaconGroup.add(beaconRing);
-const beaconDiamond = new Mesh(new OctahedronGeometry(0.19, 0), new MeshBasicMaterial({ color: "#ffe596" }));
-beaconDiamond.position.y = 2.6;
-beaconGroup.add(beaconDiamond);
 root.add(beaconGroup);
 
 const tmpPos = new Vector3();
-const COLOR_STONE_IDLE = new Color("#5fc8e5");
-const COLOR_STONE_ACTIVE = new Color("#b88cff");
-const COLOR_STONE_DONE = new Color("#f4cc62");
-const FLARE_WISP = new Color().setRGB(0.62, 1.25, 0.72);
 const FLARE_GOLD = new Color().setRGB(1.3, 1.0, 0.35);
-const FLARE_CYAN = new Color().setRGB(0.35, 1.0, 1.25);
-
+const FLARE_FIRE = new Color().setRGB(1.4, 0.55, 0.18);
+const FLARE_LOTUS = new Color().setRGB(1.25, 0.62, 0.95);
 let elapsed = 0;
 
 export function updateWorldProps(
-    activeTargets: QuestTarget[],
-    completedTargets: Set<string>,
-    collectedWisps: Set<string>,
+    prologueDone: boolean,
+    ignitedBraziers: string[],
+    puzzleSolved: boolean,
+    collectedLotuses: Set<string>,
+    minedOres: Set<string>,
+    objective: { x: number; z: number } | null,
+    kenaActive: boolean,
     day: number,
     dt: number
 ): void {
@@ -506,76 +349,72 @@ export function updateWorldProps(
     const vis = day > 0.25;
     root.visible = vis;
     if (!vis) return;
+    root.scale.setScalar(Math.min(1, (day - 0.25) / 0.45));
 
-    const scaleIn = Math.min(1, (day - 0.25) / 0.45);
-    root.scale.setScalar(scaleIn);
-
-    // Lyra idle bob + floating quest marker
-    lyraGroup.position.y = landHeight(NPC_LYRA.x, NPC_LYRA.z) + Math.sin(elapsed * 2.1) * 0.012;
-    staffOrb.position.y = 1.62 + Math.sin(elapsed * 3.0) * 0.03;
-    const lyraActive = activeTargets.some((t) => t.kind === "npc");
-    lyraDiamond.visible = lyraActive;
-    lyraDiamond.position.y = 2.08 + Math.sin(elapsed * 3.6) * 0.07;
-    lyraDiamond.rotation.y = elapsed * 2.2;
-    if (lyraActive) {
-        tmpPos.set(NPC_LYRA.x, lyraGroup.position.y + 2.08, NPC_LYRA.z);
-        flare(tmpPos, 0.45, FLARE_GOLD, 0.42, 0.4);
+    // Yaksha visible during Prologue until humbled by Kena Sight!
+    yakshaGroup.visible = !prologueDone;
+    if (!prologueDone) {
+        yakshaBody.position.y = 2.0 + Math.sin(elapsed * 2.4) * 0.14;
+        yakshaBody.rotation.y = elapsed * 0.9;
+        yakshaRing1.rotation.y = -elapsed * 1.4;
+        yakshaRing2.rotation.z = elapsed * 1.8;
+        tmpPos.set(YAKSHA_POS.x, yakshaGroup.position.y + 2.0, YAKSHA_POS.z);
+        flare(tmpPos, kenaActive ? 1.8 : 1.15, FLARE_GOLD, kenaActive ? 0.95 : 0.6, 0.5);
     }
 
-    // Echo stones & golden shrine
-    for (const st of stones.values()) {
-        const done = completedTargets.has(st.id);
-        const target = activeTargets.some((t) => t.id === st.id);
-        const cy = (st.id === "golden_shrine" ? 1.82 : 1.48) + Math.sin(elapsed * 2.4 + st.x) * 0.08;
-        st.crystal.position.y = cy;
-        st.crystal.rotation.y = elapsed * (done ? 2.4 : target ? 1.8 : 0.7);
-        st.shards.forEach((sh, i) => {
-            const a = elapsed * (done ? 2.6 : 1.5) + i * Math.PI;
-            const rad = st.id === "golden_shrine" ? 0.65 : 0.46;
-            sh.position.set(Math.cos(a) * rad, cy + Math.sin(a * 1.4) * 0.14, Math.sin(a) * rad);
-            sh.rotation.y = -a * 1.6;
-        });
-        st.crystalMat.color.copy(done ? COLOR_STONE_DONE : target ? COLOR_STONE_ACTIVE : COLOR_STONE_IDLE);
-        st.ringMat.color.copy(done ? COLOR_STONE_DONE : target ? COLOR_STONE_ACTIVE : COLOR_STONE_IDLE);
-        st.ringMat.opacity = done ? 0.78 : target ? 0.55 + Math.sin(elapsed * 4) * 0.22 : 0.3;
-        if (done || target) {
-            tmpPos.set(st.x, st.group.position.y + cy, st.z);
-            flare(tmpPos, done ? 0.95 : 0.75, done ? FLARE_GOLD : FLARE_CYAN, done ? 0.55 : 0.45, 0.35);
+    // Uma Haimavati visible once Prologue completes (or faintly shimmering in Kena Sight)
+    umaGroup.visible = prologueDone || kenaActive;
+    umaGroup.position.y = landHeight(NPC_UMA.x, NPC_UMA.z) + Math.sin(elapsed * 2.1) * 0.014;
+    umaHalo.rotation.z = elapsed * 0.6;
+    umaDiamond.position.y = 2.08 + Math.sin(elapsed * 3.4) * 0.07;
+    umaDiamond.rotation.y = elapsed * 2.2;
+
+    // Yajna altar flame
+    yFlame.rotation.y = elapsed * 2.2;
+    yFlame.position.y = 1.05 + Math.sin(elapsed * 4.5) * 0.06;
+    tmpPos.set(-2.4, yajnaGroup.position.y + 1.05, 6.2);
+    flare(tmpPos, 0.72, FLARE_FIRE, 0.55, 0.35);
+
+    // Homa puzzle braziers
+    for (const [id, b] of brazierMeshes.entries()) {
+        const lit = ignitedBraziers.includes(id);
+        b.mat.color.set(puzzleSolved ? "#6ef5b8" : lit ? "#ff823d" : "#5c6d7d");
+        b.flame.scale.set(lit || puzzleSolved ? 1.0 : 0.65, lit || puzzleSolved ? 1.75 : 0.95, lit || puzzleSolved ? 1.0 : 0.65);
+        b.flame.rotation.y = elapsed * (lit ? 3.2 : 0.8);
+        if (lit || puzzleSolved || kenaActive) {
+            tmpPos.set(b.group.position.x, b.group.position.y + 1.05, b.group.position.z);
+            flare(tmpPos, lit || puzzleSolved ? 0.8 : 0.5, puzzleSolved ? FLARE_GOLD : FLARE_FIRE, 0.5, 0.3);
         }
     }
+    shrineChest.visible = puzzleSolved;
+    shrineChest.rotation.y = elapsed * 2.0;
+    shrineChest.position.y = 1.3 + Math.sin(elapsed * 3) * 0.1;
 
-    for (let i = 0; i < wayCrystals.length; i++) {
-        wayCrystals[i].rotation.y = elapsed * 1.4 + i;
-        wayCrystals[i].position.y = 1.05 + Math.sin(elapsed * 2.2 + i) * 0.07;
-    }
-
-    // Spirit wisps
-    for (const w of wisps) {
-        const got = collectedWisps.has(w.id);
-        w.group.visible = !got;
+    // Soma Lotuses
+    for (const l of lotusVisuals) {
+        const got = collectedLotuses.has(l.id);
+        l.group.visible = !got;
         if (!got) {
-            const bob = Math.sin(elapsed * 2.6 + w.phase) * 0.16;
-            w.orb.position.y = 1.05 + bob;
-            w.orb.rotation.y = elapsed * 1.8 + w.phase;
-            w.halo.position.y = 1.05 + bob;
-            w.halo.rotation.x = Math.PI / 2 + Math.sin(elapsed * 2.1 + w.phase) * 0.4;
-            w.halo.rotation.z = elapsed * 1.6;
-            tmpPos.set(w.x, w.group.position.y + 1.05 + bob, w.z);
-            flare(tmpPos, 0.55, FLARE_WISP, 0.45, 0.3);
+            l.group.position.y = landHeight(l.x, l.z) + Math.sin(elapsed * 2.6 + l.phase) * 0.14;
+            l.group.rotation.y = elapsed * 1.4 + l.phase;
+            tmpPos.set(l.x, l.group.position.y + 0.95, l.z);
+            flare(tmpPos, kenaActive ? 0.9 : 0.55, FLARE_LOTUS, kenaActive ? 0.85 : 0.48, 0.35);
         }
     }
 
-    // Vertical beacon on the primary active quest target
-    const primary = activeTargets[0];
-    beaconGroup.visible = Boolean(primary);
-    if (primary) {
+    // Ayas Ore veins
+    for (const o of oreVisuals) {
+        o.group.visible = !minedOres.has(o.id);
+        if (kenaActive && o.group.visible) {
+            tmpPos.set(o.x, landHeight(o.x, o.z) + 0.55, o.z);
+            flare(tmpPos, 0.68, FLARE_GOLD, 0.72, 0.3);
+        }
+    }
+
+    // Soft objective beacon
+    beaconGroup.visible = Boolean(objective);
+    if (objective) {
         beaconMat.uniforms.uTime.value = elapsed;
-        const c = primary.kind === "npc" || primary.kind === "shrine" ? "#f6cf6c" : "#67d8f7";
-        beaconMat.uniforms.uColor.value.set(c);
-        (beaconRing.material as MeshBasicMaterial).color.set(c);
-        beaconGroup.position.set(primary.x, landHeight(primary.x, primary.z), primary.z);
-        beaconDiamond.position.y = 2.65 + Math.sin(elapsed * 3.2) * 0.16;
-        beaconDiamond.rotation.y = elapsed * 2.0;
-        beaconDiamond.visible = primary.kind !== "npc"; // Lyra already has her own diamond
+        beaconGroup.position.set(objective.x, landHeight(objective.x, objective.z), objective.z);
     }
 }
