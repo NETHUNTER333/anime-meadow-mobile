@@ -332,17 +332,20 @@ async function boot(): Promise<void> {
     });
 
     loadingStatus.textContent = "Awakening Saraswati Riverbank…";
-    const [game, revealMod, viewMod, soundMod, hudMod, sfxMod] = await Promise.all([
+    const [game, revealMod, viewMod, soundMod, hudMod, sfxMod, cdnMod, worldMod] = await Promise.all([
       import("../../main"),
       import("../reveal"),
       import("../view"),
       import("../sound"),
       import("../game/hud"),
       import("../game/sfx"),
+      import("../game/asset-cdn"),
+      import("../game/imported-world"),
     ]);
 
     ensureLightUniforms();
-    if (params.get("skip") === "1") {
+    const skipLauncher = params.get("skip") === "1";
+    if (skipLauncher) {
       revealMod.finish();
     }
 
@@ -386,19 +389,29 @@ async function boot(): Promise<void> {
       setTouchUi(!document.body.classList.contains("touch-ui"));
     });
 
-    btnFullscreen.addEventListener("click", async (e) => {
-      e.stopPropagation();
-      unlockAudioContext();
+    const enterFullscreenAndLock = async () => {
       try {
         if (!document.fullscreenElement) {
           await document.documentElement.requestFullscreen();
           const orient = screen.orientation as ScreenOrientation & { lock?: (mode: string) => Promise<void> };
           orient.lock?.("landscape").catch(() => {});
+        }
+      } catch {
+        // iOS Safari / desktop restrictions silently ignored.
+      }
+    };
+
+    btnFullscreen.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      unlockAudioContext();
+      try {
+        if (!document.fullscreenElement) {
+          await enterFullscreenAndLock();
         } else {
           await document.exitFullscreen();
         }
       } catch {
-        // Some browsers (e.g. iOS Safari) restrict Fullscreen / orientation lock.
+        // Some browsers restrict Fullscreen / orientation lock.
       }
     });
 
@@ -415,7 +428,101 @@ async function boot(): Promise<void> {
     window.addEventListener("pointerdown", unlockOnce, { passive: true });
     window.addEventListener("keydown", unlockOnce, { passive: true });
 
-    // Start frame loop (run warm-up frames before fading loading screen so shaders compile cleanly).
+    // Pre-Game Launcher & HD Resource Downloader wiring
+    const launcherActions = document.getElementById("launcher-actions");
+    const dlPackMeta = document.getElementById("dl-pack-meta");
+    const btnLaunchDl = document.getElementById("btn-launch-dl") as HTMLButtonElement | null;
+    const btnLaunchFull = document.getElementById("btn-launch-full") as HTMLButtonElement | null;
+    const btnLaunchSkip = document.getElementById("btn-launch-skip") as HTMLButtonElement | null;
+    let gameEntered = false;
+    let launchDownloading = false;
+
+    const enterGame = (startBgSync: boolean) => {
+      if (gameEntered) return;
+      gameEntered = true;
+      unlockAudioContext();
+      sfxMod.startVedicMusic();
+      if (!skipLauncher) void enterFullscreenAndLock();
+      loadingScreen.classList.add("fade-out");
+      setTimeout(() => {
+        loadingScreen.hidden = true;
+      }, 520);
+      if (hint && !hintDismissed) {
+        hint.classList.add("visible");
+        setTimeout(dismissHint, 7000);
+      }
+      if (startBgSync) {
+        void cdnMod.startProgressiveCdnSync(1);
+      }
+    };
+
+    const syncLauncherStats = () => {
+      if (gameEntered) return;
+      const t1 = cdnMod.getTierStats(1);
+      const t3 = cdnMod.getTierStats(3);
+      if (dlPackMeta) dlPackMeta.textContent = `${t3.cached} / ${t3.count} HD Rigs`;
+      if (!launchDownloading && launcherActions && !launcherActions.hidden) {
+        loadingFill.style.width = `${Math.round((t3.cached / Math.max(1, t3.count)) * 100)}%`;
+      }
+      if (btnLaunchDl && !launchDownloading) {
+        btnLaunchDl.textContent =
+          t1.cached >= t1.count
+            ? "ENTER GAME (FULLSCREEN)"
+            : `Download Core (${t1.count - t1.cached} left, ~${Math.max(6, t1.mb - Math.round((t1.cached / t1.count) * t1.mb))} MB) & Play`;
+      }
+      if (btnLaunchFull && !launchDownloading) {
+        btnLaunchFull.textContent =
+          t3.cached >= t3.count ? "All 15 HD Rigs Cached" : `Download All 15 (~${t3.mb} MB)`;
+      }
+    };
+
+    const unsubLauncher = cdnMod.onCdnStatus((s) => {
+      if (gameEntered) { unsubLauncher(); return; }
+      if (launchDownloading) {
+        loadingStatus.textContent = s.label || "Downloading HD Cast…";
+        const overall = Math.min(100, Math.max(8, Math.round(s.pct * 0.92 + s.itemPct * 0.08)));
+        loadingFill.style.width = `${overall}%`;
+      }
+      syncLauncherStats();
+    });
+
+    const runLauncherDownload = async (maxTier: 1 | 3) => {
+      if (launchDownloading) return;
+      launchDownloading = true;
+      void enterFullscreenAndLock();
+      unlockAudioContext();
+      sfxMod.startVedicMusic();
+      if (btnLaunchDl) btnLaunchDl.disabled = true;
+      if (btnLaunchFull) btnLaunchFull.disabled = true;
+      loadingStatus.textContent = maxTier === 3 ? "Downloading Full Cast & 8 Demons…" : "Downloading Core Heroes & Demons…";
+      try {
+        await Promise.all([worldMod.ensureImportedWorld(), cdnMod.startProgressiveCdnSync(maxTier)]);
+        loadingFill.style.width = "100%";
+        loadingStatus.textContent = "Ready — Entering Bharata-Varsha!";
+      } catch {
+        loadingStatus.textContent = "Offline fallback active — Entering!";
+      }
+      enterGame(false);
+    };
+
+    btnLaunchDl?.addEventListener("click", () => {
+      const t1 = cdnMod.getTierStats(1);
+      if (t1.cached >= t1.count) enterGame(false);
+      else void runLauncherDownload(1);
+    });
+    btnLaunchFull?.addEventListener("click", () => void runLauncherDownload(3));
+    btnLaunchSkip?.addEventListener("click", () => enterGame(true));
+
+    // Wait for CC0 world models + IndexedDB scan (fast!) before unlocking the launcher buttons
+    loadingStatus.textContent = "Loading Forts, Himalayas & Weapons…";
+    loadingFill.style.width = "88%";
+    await Promise.all([worldMod.ensureImportedWorld(), cdnMod.scanCachedAssets()]);
+    loadingFill.style.width = "100%";
+    loadingStatus.textContent = "Ready! Choose download pack or enter fullscreen:";
+    if (launcherActions) launcherActions.hidden = false;
+    syncLauncherStats();
+
+    // Start frame loop so world compiles warmly behind launcher
     let lastTime = performance.now();
     let frameCount = 0;
     let dprScaledDown = false;
@@ -434,7 +541,7 @@ async function boot(): Promise<void> {
       endInputFrame();
 
       frameCount += 1;
-      if (mobile && settings.quality === "lite" && !dprScaledDown && frameCount > 30) {
+      if (mobile && settings.quality === "lite" && !dprScaledDown && frameCount > 30 && gameEntered) {
         lowFpsMs += rawMs;
         lowFpsFrames += 1;
         if (lowFpsMs >= 3000) {
@@ -449,19 +556,8 @@ async function boot(): Promise<void> {
         }
       }
 
-      if (frameCount === 3) {
-        loadingScreen.classList.add("fade-out");
-        setTimeout(() => {
-          loadingScreen.hidden = true;
-        }, 650);
-        if (hint && !hintDismissed) {
-          hint.classList.add("visible");
-          setTimeout(dismissHint, 7000);
-        }
-        // Genshin-style non-blocking background sync: cache Tier 1 OpenGame rigs & shared Mixamo clips once.
-        void import("../game/asset-cdn").then((cdn) =>
-          cdn.scanCachedAssets().then(() => cdn.startProgressiveCdnSync(1))
-        );
+      if (frameCount === 3 && skipLauncher) {
+        enterGame(true);
       }
     };
 

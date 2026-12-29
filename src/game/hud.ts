@@ -3,6 +3,7 @@ import {
     getActiveHeroElement,
     getCustomCharacterInfo,
     getPilotYaw,
+    isGliding,
     isRathaActive,
     jumpPilot,
     loadOpenGameCharacter,
@@ -16,6 +17,7 @@ import {
 } from "../pilot/actor";
 import { camera, getCamYaw, setViewInputBlocked } from "../view";
 import {
+    CDN_MANIFEST,
     clearCdnCache,
     downloadAllCdnPacks,
     isAssetCached,
@@ -23,7 +25,6 @@ import {
 } from "./asset-cdn";
 import { ACHIEVEMENTS, FORGE_WEAPONS } from "./backend";
 import {
-    CURATED_OPENGAME_IDS,
     NPC_PORTRAITS,
     PARTY_MEMBERS,
     fetchOpenGameAnimeCharacters,
@@ -366,21 +367,33 @@ export function initHud(): HudController {
     };
 
     const loadOpenGameList = async (query = "") => {
+        const q = query.trim().toLowerCase();
         ogStatus.hidden = false;
-        ogStatus.textContent = "Loading anime rigs from characters.opengame.io…";
-        ogGrid.innerHTML = "";
+        ogStatus.textContent = q ? `Searching OpenGame GCD for "${query}"…` : "Showing curated Vedic Heroes & 8 Demons…";
+        const curatedMatches: OpenGameCharacter[] = Object.values(CDN_MANIFEST)
+            .filter((e) => !q || e.name.toLowerCase().includes(q) || e.id.toLowerCase().includes(q) || e.role.toLowerCase().includes(q) || (q === "demon" && (e.role === "boss" || e.role === "enemy")))
+            .map((e) => ({
+                id: e.id,
+                name: e.name,
+                art_styles: ["Curated Vedic Cast"],
+                roles: [e.role],
+                genres: [],
+                picture: e.picture,
+                model: e.glb,
+            }));
+        ogCache = curatedMatches;
+        ogLoaded = true;
+        renderOpenGameGrid();
         try {
-            ogCache = await fetchOpenGameAnimeCharacters(16, query);
-            // Put curated mythic characters first when browsing default list
-            if (!query) {
-                ogCache.sort((a, b) => (CURATED_OPENGAME_IDS.includes(b.id) ? 1 : 0) - (CURATED_OPENGAME_IDS.includes(a.id) ? 1 : 0));
-            }
-            ogLoaded = true;
+            const remote = await fetchOpenGameAnimeCharacters(20, query);
+            const seen = new Set(curatedMatches.map((c) => c.id));
+            ogCache = [...curatedMatches, ...remote.filter((c) => !seen.has(c.id))];
             ogStatus.hidden = ogCache.length > 0;
-            if (ogCache.length === 0) ogStatus.textContent = `No matches for "${query}". Try "warrior" or blank.`;
+            if (ogCache.length === 0) ogStatus.textContent = `No matches for "${query}". Try "demon", "oni", or "golem".`;
             renderOpenGameGrid();
         } catch (err) {
-            ogStatus.textContent = `OpenGame unreachable: ${err instanceof Error ? err.message : String(err)}`;
+            if (ogCache.length === 0) ogStatus.textContent = `OpenGame unreachable: ${err instanceof Error ? err.message : String(err)}`;
+            else ogStatus.hidden = true;
         }
     };
 
@@ -394,7 +407,7 @@ export function initHud(): HudController {
             card.className = "og-card";
             card.innerHTML = `
                 <div class="og-thumb-wrap">
-                    <img class="og-thumb" src="${c.picture}" alt="${c.name}" loading="lazy" />
+                    <img class="og-thumb" src="${c.picture}" alt="${c.name}" loading="eager" />
                     ${cached ? `<span class="og-cached">✓ Cached</span>` : ""}
                 </div>
                 <div class="og-info">
@@ -746,6 +759,13 @@ export function initHud(): HudController {
     btnOgSearch.addEventListener("click", () => void loadOpenGameList(ogSearch.value));
     ogSearch.addEventListener("keydown", (e) => { if (e.key === "Enter") void loadOpenGameList(ogSearch.value); });
     btnOgReset.addEventListener("click", () => { setPartyMember(getActiveHero(), true); ogStatus.hidden = false; ogStatus.textContent = "Switched back to active hero rig."; renderOpenGameGrid(); });
+    document.querySelectorAll(".og-chip").forEach((el) => {
+        el.addEventListener("click", () => {
+            const q = (el as HTMLElement).dataset.q ?? "";
+            ogSearch.value = q;
+            void loadOpenGameList(q);
+        });
+    });
 
     // Combat buttons
     btnAttack.addEventListener("click", (e) => { e.stopPropagation(); performAttack(); });
@@ -849,6 +869,7 @@ export function initHud(): HudController {
             btnAstra.classList.toggle("ready", aReady);
             btnKena.classList.toggle("active", combatState.kenaSight);
             btnRatha.classList.toggle("active", isRathaActive());
+            btnJump.classList.toggle("active", isGliding());
             kenaOverlay.hidden = !combatState.kenaSight;
 
             // Screen-top Boss HP Bar

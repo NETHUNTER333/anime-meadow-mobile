@@ -47,7 +47,29 @@ export const CDN_MANIFEST: Record<string, CdnAssetEntry> = {
         bytes: 5686120,
         targetHeight: 1.76,
     },
-    // NPC Uma Haimavati (100% DISTINCT from playable Uma / devika-menon!)
+    // Playable Agni
+    "valen-sunspire": {
+        id: "valen-sunspire",
+        name: "Valen Sunspire",
+        role: "hero",
+        tier: 1,
+        picture: "https://characters.opengame.io/i/valen-sunspire/t-front.ee116bf6c6530406.1024.webp",
+        glb: "https://characters.opengame.io/m/valen-sunspire.faa119cf1ab3a393.glb?via=api",
+        bytes: 6542764,
+        targetHeight: 1.8,
+    },
+    // Playable Uma (DISTINCT from NPC Uma Haimavati / channary-meas!)
+    "devika-menon": {
+        id: "devika-menon",
+        name: "Devika Menon",
+        role: "hero",
+        tier: 1,
+        picture: "https://characters.opengame.io/i/devika-menon/t-front.a49c252050d08337.1024.webp",
+        glb: "https://characters.opengame.io/m/devika-menon.1bc7a64e2c58b55e.glb?via=api",
+        bytes: 5331400,
+        targetHeight: 1.72,
+    },
+    // NPC Uma Haimavati (100% DISTINCT from playable Uma!)
     "channary-meas": {
         id: "channary-meas",
         name: "Channary Meas",
@@ -69,56 +91,34 @@ export const CDN_MANIFEST: Record<string, CdnAssetEntry> = {
         bytes: 5649992,
         targetHeight: 2.02,
     },
-    // Common enemy stalker
-    "trix-amberfang": {
-        id: "trix-amberfang",
-        name: "Trix Amberfang",
+    // Demon Rakshasa Brute (East Camp)
+    "bone-golem-vulk": {
+        id: "bone-golem-vulk",
+        name: "Vulkrel Skull-Anvil",
         role: "enemy",
         tier: 1,
-        picture: "https://characters.opengame.io/i/trix-amberfang/t-front.02a50ddb7928af3c.1024.webp",
-        glb: "https://characters.opengame.io/m/trix-amberfang.7218ee2235489415.glb?via=api",
-        bytes: 6297436,
-        targetHeight: 1.56,
+        picture: "https://characters.opengame.io/i/bone-golem-vulk/t-front.386bedbd0f6d0845.1024.webp",
+        glb: "https://characters.opengame.io/m/bone-golem-vulk.5b3921441f2d8932.glb?via=api",
+        bytes: 6200000,
+        targetHeight: 2.12,
     },
-    // Playable Agni
-    "valen-sunspire": {
-        id: "valen-sunspire",
-        name: "Valen Sunspire",
-        role: "hero",
-        tier: 2,
-        picture: "https://characters.opengame.io/i/valen-sunspire/t-front.ee116bf6c6530406.1024.webp",
-        glb: "https://characters.opengame.io/m/valen-sunspire.faa119cf1ab3a393.glb?via=api",
-        bytes: 6542764,
-        targetHeight: 1.8,
-    },
-    // Playable Uma (DISTINCT from NPC Uma Haimavati / channary-meas!)
-    "devika-menon": {
-        id: "devika-menon",
-        name: "Devika Menon",
-        role: "hero",
-        tier: 2,
-        picture: "https://characters.opengame.io/i/devika-menon/t-front.a49c252050d08337.1024.webp",
-        glb: "https://characters.opengame.io/m/devika-menon.1bc7a64e2c58b55e.glb?via=api",
-        bytes: 5331400,
-        targetHeight: 1.72,
-    },
-    // Act I Boss: Tamasura
-    "oni-matriarch-benizakura": {
-        id: "oni-matriarch-benizakura",
-        name: "Benizakura Hornbreaker",
-        role: "boss",
-        tier: 2,
-        picture: "https://characters.opengame.io/i/oni-matriarch-benizakura/t-front.daaef86dff092058.1024.webp",
-        glb: "https://characters.opengame.io/m/oni-matriarch-benizakura.e04891bb7285f63a.glb?via=api",
-        bytes: 6243704,
-        targetHeight: 2.38,
+    // Winged Obsidian-Gold Shadow Demon
+    "obsidian-gargoyle-nyra": {
+        id: "obsidian-gargoyle-nyra",
+        name: "Nyra Spireclaw",
+        role: "enemy",
+        tier: 1,
+        picture: "https://characters.opengame.io/i/obsidian-gargoyle-nyra/t-front.7bd2f6ae7c1d93b6.1024.webp",
+        glb: "https://characters.opengame.io/m/obsidian-gargoyle-nyra.0f693e1020242bb5.glb?via=api",
+        bytes: 5400000,
+        targetHeight: 1.96,
     },
     // Playable Vayu
     "ananya-patwardhan": {
         id: "ananya-patwardhan",
         name: "Ananya Patwardhan",
         role: "hero",
-        tier: 3,
+        tier: 2,
         picture: "https://characters.opengame.io/i/ananya-patwardhan/t-front.0e7b02fcd3ba9e0d.1024.webp",
         glb: "https://characters.opengame.io/m/ananya-patwardhan.0e717b3ad78e48a8.glb?via=api",
         bytes: 5743368,
@@ -129,44 +129,77 @@ export const CDN_MANIFEST: Record<string, CdnAssetEntry> = {
         id: "seoyeon-kwon",
         name: "Seoyeon Kwon",
         role: "hero",
-        tier: 3,
+        tier: 2,
         picture: "https://characters.opengame.io/i/seoyeon-kwon/t-front.2e962e8395170331.1024.webp",
         glb: "https://characters.opengame.io/m/seoyeon-kwon.8e8773f0cfcc2e83.glb?via=api",
         bytes: 6284132,
         targetHeight: 1.68,
     },
-    // Sentinel enemy
-    "aurelia-quartzguard": {
-        id: "aurelia-quartzguard",
-        name: "Aurelia Quartzguard",
-        role: "enemy",
-        tier: 3,
-        picture: "https://characters.opengame.io/i/aurelia-quartzguard/t-front.b6a42d42d8bcd0dc.1024.webp",
-        glb: "https://characters.opengame.io/m/aurelia-quartzguard.1c906277101ced5e.glb?via=api",
-        bytes: 8147432,
-        targetHeight: 1.88,
-    },
-    // Himalayan Citadel Boss: Vritra's Herald
-    "crystal-titan-rhodonite": {
-        id: "crystal-titan-rhodonite",
-        name: "Rhodonite Geode-Queen",
+    // Act I Boss: Tamasura (Horned Crimson Oni Warlord!)
+    "oni-warlord-kurogane-tusk": {
+        id: "oni-warlord-kurogane-tusk",
+        name: "Shuten-Goro Ironfang",
         role: "boss",
         tier: 2,
-        picture: "https://characters.opengame.io/i/crystal-titan-rhodonite/t-front.be1de84e7767fb90.1024.webp",
-        glb: "https://characters.opengame.io/m/crystal-titan-rhodonite.b2c02d15075cd09b.glb?via=api",
-        bytes: 6128948,
-        targetHeight: 2.52,
+        picture: "https://characters.opengame.io/i/oni-warlord-kurogane-tusk/t-front.c91a25122372182f.1024.webp",
+        glb: "https://characters.opengame.io/m/oni-warlord-kurogane-tusk.c8bfdfbe3d8cc111.glb?via=api",
+        bytes: 6122920,
+        targetHeight: 2.58,
     },
-    // Mithila Fort Warden Boss
-    "slate-nimbus": {
-        id: "slate-nimbus",
-        name: "Slate Nimbus",
+    // Himalayan Citadel Boss: Vritra's Herald (Frost-Horned Anime Demoness!)
+    "valkyra-froststride": {
+        id: "valkyra-froststride",
+        name: "Valkyra Froststride",
+        role: "boss",
+        tier: 2,
+        picture: "https://characters.opengame.io/i/valkyra-froststride/t-front.dd92facc2b672e82.1024.webp",
+        glb: "https://characters.opengame.io/m/valkyra-froststride.724b34ef2093b44b.glb?via=api",
+        bytes: 6400000,
+        targetHeight: 2.42,
+    },
+    // Flame Asura Sorcerer
+    "zahir-flamebrand": {
+        id: "zahir-flamebrand",
+        name: "Zahir Flamebrand",
+        role: "enemy",
+        tier: 2,
+        picture: "https://characters.opengame.io/i/zahir-flamebrand/t-front.8b5441963092159c.1024.webp",
+        glb: "https://characters.opengame.io/m/zahir-flamebrand.f1c20df42381459d.glb?via=api",
+        bytes: 5119544,
+        targetHeight: 1.94,
+    },
+    // Gold-Armored Jackal Sentinel
+    "jackal-guardian-anpu": {
+        id: "jackal-guardian-anpu",
+        name: "Kheper-Set Dunewarden",
+        role: "enemy",
+        tier: 2,
+        picture: "https://characters.opengame.io/i/jackal-guardian-anpu/t-front.94c64f62fb65c899.1024.webp",
+        glb: "https://characters.opengame.io/m/jackal-guardian-anpu.fd02681cb974a1d4.glb?via=api",
+        bytes: 5900000,
+        targetHeight: 2.02,
+    },
+    // Mithila Fort Boss: Molten Lava Demon Titan!
+    "magmor-slagcore": {
+        id: "magmor-slagcore",
+        name: "Magmor Slagcore",
         role: "boss",
         tier: 3,
-        picture: "https://characters.opengame.io/i/slate-nimbus/t-front.98d73933efc35e19.1024.webp",
-        glb: "https://characters.opengame.io/m/slate-nimbus.234a262104a61a67.glb?via=api",
-        bytes: 7015988,
-        targetHeight: 2.15,
+        picture: "https://characters.opengame.io/i/magmor-slagcore/t-front.e037a83e286a1f62.1024.webp",
+        glb: "https://characters.opengame.io/m/magmor-slagcore.79958008f5f755f9.glb?via=api",
+        bytes: 6300000,
+        targetHeight: 2.66,
+    },
+    // Himalayan Frost Knight Guard
+    "eryndor-frostbough": {
+        id: "eryndor-frostbough",
+        name: "Eryndor Frostbough",
+        role: "enemy",
+        tier: 3,
+        picture: "https://characters.opengame.io/i/eryndor-frostbough/t-front.6353387b56af629b.1024.webp",
+        glb: "https://characters.opengame.io/m/eryndor-frostbough.1902d2d7e5db30cd.glb?via=api",
+        bytes: 5600000,
+        targetHeight: 1.98,
     },
 };
 
@@ -200,8 +233,8 @@ const CLIP_PATTERNS: Record<AnimSlot, RegExp[]> = {
     victory: [/^victory$/i, /cheering/i],
 };
 
-/* ---------- IndexedDB Persistent Cache (v2 for small Draco GLBs) ---------- */
-const DB_NAME = "brahman-cdn-v2";
+/* ---------- IndexedDB Persistent Cache (v3 for small Draco GLBs + 8 unique demons) ---------- */
+const DB_NAME = "brahman-cdn-v3";
 const STORE_NAME = "glbs";
 let dbPromise: Promise<IDBDatabase | null> | null = null;
 
@@ -280,6 +313,9 @@ export interface CdnStatus {
     totalCount: number;
     pct: number;
     animReady: boolean;
+    itemPct: number;
+    currentId: string;
+    error: string;
 }
 
 const status: CdnStatus = {
@@ -289,6 +325,9 @@ const status: CdnStatus = {
     totalCount: Object.keys(CDN_MANIFEST).length,
     pct: 0,
     animReady: false,
+    itemPct: 0,
+    currentId: "",
+    error: "",
 };
 
 const statusListeners = new Set<(s: CdnStatus) => void>();
@@ -303,6 +342,17 @@ function notifyStatus(): void {
     status.loadedCount = cachedIds.size;
     status.pct = Math.round((status.loadedCount / Math.max(1, status.totalCount)) * 100);
     for (const fn of statusListeners) fn({ ...status });
+}
+
+export function getCdnStatus(): CdnStatus {
+    return { ...status };
+}
+
+export function getTierStats(maxTier: 1 | 2 | 3): { count: number; cached: number; mb: number } {
+    const items = Object.values(CDN_MANIFEST).filter((e) => e.tier <= maxTier);
+    const cached = items.filter((e) => cachedIds.has(e.id) || loadedPrototypes.has(e.id)).length;
+    const bytes = items.reduce((sum, e) => sum + e.bytes, 0);
+    return { count: items.length, cached, mb: Math.round(bytes / 1048576) };
 }
 
 export function onCdnStatus(fn: (s: CdnStatus) => void): () => void {
@@ -349,6 +399,8 @@ async function fetchWithCache(key: string, url: string, label: string): Promise<
     if (cached && cached.byteLength > 1000) return cached;
 
     status.busy = true;
+    status.error = "";
+    status.itemPct = 0;
     status.label = label;
     notifyStatus();
     const res = await fetch(url);
@@ -357,6 +409,8 @@ async function fetchWithCache(key: string, url: string, label: string): Promise<
     if (!res.body || total <= 0) {
         const buf = await res.arrayBuffer();
         await idbSet(key, buf);
+        status.itemPct = 100;
+        notifyStatus();
         return buf;
     }
     const reader = res.body.getReader();
@@ -368,7 +422,9 @@ async function fetchWithCache(key: string, url: string, label: string): Promise<
         if (value) {
             chunks.push(value);
             got += value.length;
-            status.label = `${label} ${Math.min(99, Math.round((got / total) * 100))}%`;
+            const p = Math.min(99, Math.round((got / total) * 100));
+            status.itemPct = p;
+            status.label = `${label} ${p}%`;
             notifyStatus();
         }
     }
@@ -379,6 +435,7 @@ async function fetchWithCache(key: string, url: string, label: string): Promise<
         offset += c.length;
     }
     await idbSet(key, out.buffer);
+    status.itemPct = 100;
     return out.buffer;
 }
 

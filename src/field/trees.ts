@@ -146,16 +146,16 @@ for (const t of TREES) { plant(crowns, wood, t.x, t.z, t.size, t.turn, t.kind, 1
  */
 type Grove = { x: number; z: number; wide: number; trees: string };
 const GROVES: Grove[] = [
-    { x: -31, z: -20, wide: 5, trees: "OELOE" }, { x: -24, z: -37, wide: 6, trees: "PPOPE" }, { x: -43, z: -44, wide: 8, trees: "OOBEOLE" }, { x: -30, z: -66, wide: 9, trees: "PPOEPLP" }, { x: -62, z: -58, wide: 11, trees: "OOEGLOEE" },
-    { x: 27, z: -27, wide: 5, trees: "OELOB" }, { x: 36, z: -45, wide: 7, trees: "PEOPEPO" }, { x: 24, z: -62, wide: 6, trees: "OEBE" }, { x: 52, z: -62, wide: 10, trees: "OOGOEGOE" }, { x: 36, z: -92, wide: 11, trees: "EOOEOLO" }, { x: -38, z: -98, wide: 11, trees: "OELPOGL" },
-    { x: 38, z: -4, wide: 6, trees: "GEgOG" }, { x: 58, z: -22, wide: 9, trees: "OGEPOP" }, { x: 35, z: 22, wide: 6, trees: "OBlEG" }, { x: 56, z: 30, wide: 9, trees: "POGPOE" }, { x: -38, z: 6, wide: 6, trees: "OLEGG" }, { x: -60, z: -12, wide: 9, trees: "PLOOEP" },
-    { x: -34, z: 28, wide: 6, trees: "BGBlB" }, { x: -58, z: 38, wide: 9, trees: "OGELO" }, { x: 14, z: 38, wide: 6, trees: "PEPO" }, { x: -14, z: 42, wide: 7, trees: "OGEG" }, { x: 40, z: 58, wide: 10, trees: "OEOGG" }, { x: -30, z: 66, wide: 10, trees: "OOLEO" },
+    { x: -46, z: -18, wide: 7, trees: "OELOE" }, { x: -50, z: -48, wide: 8, trees: "OOGEO" }, { x: -66, z: -58, wide: 11, trees: "OOEGLOEE" }, { x: -34, z: -68, wide: 10, trees: "OEOEOLO" },
+    { x: 30, z: -44, wide: 8, trees: "OELOB" }, { x: 40, z: -52, wide: 8, trees: "OGEOEO" }, { x: 28, z: -66, wide: 8, trees: "OEBE" }, { x: 56, z: -64, wide: 11, trees: "OOGOEGOE" }, { x: 38, z: -96, wide: 12, trees: "EOOEOLO" }, { x: -42, z: -102, wide: 12, trees: "OELGOGL" },
+    { x: 38, z: 4, wide: 7, trees: "GEgOG" }, { x: 76, z: -22, wide: 10, trees: "OGEGOO" }, { x: 38, z: 26, wide: 8, trees: "OBlEG" }, { x: 58, z: 34, wide: 10, trees: "GOGLOE" }, { x: -42, z: 8, wide: 7, trees: "OLEGG" }, { x: -64, z: -12, wide: 10, trees: "OLOOEG" },
+    { x: -36, z: 50, wide: 8, trees: "BGBlB" }, { x: -62, z: 42, wide: 10, trees: "OGELO" }, { x: 18, z: 42, wide: 8, trees: "OELO" }, { x: -16, z: 46, wide: 8, trees: "OGEG" }, { x: 42, z: 62, wide: 11, trees: "OEOGG" }, { x: -32, z: 68, wide: 11, trees: "OOLEO" },
 ];
-/** What each letter may be: kinds of crown, kinds of bark, leaves. */
+/** What each letter may be: kinds of crown, kinds of bark, leaves. (No conifers/cones anywhere!) */
 type Sort = { kinds: number[]; barks: number[]; leaves: Color[] };
 const SORTS = new Map<string, Sort>([
     ["O", { kinds: [0, 1, 2], barks: [0, 0, 1], leaves: GREENS }], ["E", { kinds: [3], barks: [1, 0], leaves: GREENS }], ["B", { kinds: [5], barks: [3], leaves: [GREENS[2], GREENS[5]] }],
-    ["P", { kinds: [CONIFER], barks: [2], leaves: PINES }], ["L", { kinds: [3, 0], barks: [1, 0], leaves: LIMES }], ["l", { kinds: [5], barks: [3], leaves: LIMES }],
+    ["P", { kinds: [0, 2], barks: [0, 1], leaves: GREENS }], ["L", { kinds: [3, 0], barks: [1, 0], leaves: LIMES }], ["l", { kinds: [5], barks: [3], leaves: LIMES }],
     ["G", { kinds: [3, 3, 0], barks: [1, 0], leaves: GOLDS }], ["g", { kinds: [5], barks: [3], leaves: GOLDS }],
 ]);
 const pick = (of: Color[]): Color => of[Math.floor(dice.next() * of.length)];
@@ -171,7 +171,7 @@ function hillTree(x: number, z: number, size: number, letter: string): void {
     let like = patterns.get(key);
     if (like === undefined) {
         const first = shapes.next, start = logs.mark();
-        plant(shapes, logs, 0, 0, 1, way * 2.1 + kind, kind, 0, kind === CONIFER ? 420 : kind === 5 ? 250 : 330, kind === CONIFER ? 1.35 : kind === 5 ? 1.35 : kind === 3 ? 1.65 : 2.0, dice);
+        plant(shapes, logs, 0, 0, 1, way * 2.1 + kind, kind, 0, kind === 5 ? 250 : 330, kind === 5 ? 1.35 : kind === 3 ? 1.65 : 2.0, dice);
         like = { leaves: [first, shapes.next], wood: [start, logs.mark()] };
         patterns.set(key, like);
     }
@@ -184,23 +184,31 @@ function hillTree(x: number, z: number, size: number, letter: string): void {
     wood.copy(logs, like.wood[0], like.wood[1], size, tall, MathUtils.lerp(0.72, 1.15, (size - 0.6) / 0.9) * dice.range(0.85, 1.20));
     taken.push([x, z, size * (kind < 3 ? 2.4 : 1.6)]);
 }
+function nearFort(x: number, z: number): boolean {
+    return (
+        Math.hypot(x + 28, z + 34) < 20 ||
+        Math.hypot(x - 6, z + 78) < 24 ||
+        Math.hypot(x - 60, z + 22) < 22 ||
+        Math.hypot(x + 48, z - 36) < 18
+    );
+}
 for (const g of GROVES) {
     const trees = g.trees;
     for (let i = 0; i < trees.length; i++) {
-        const old = 1 - i / (trees.length - 1), size = MathUtils.clamp(MathUtils.lerp(0.68, 1.28, old) + dice.range(-0.14, 0.20), 0.58, 1.5), room = size * ("OL".includes(trees[i]) ? 2.4 : 1.6);
+        const old = 1 - i / (trees.length - 1), size = MathUtils.clamp(MathUtils.lerp(0.68, 1.28, old) + dice.range(-0.14, 0.20), 0.58, 1.5), room = size * ("OL".includes(trees[i]) ? 2.6 : 1.8);
         for (let attempt = 0; attempt < 14; attempt++) {
             const a = dice.range(0, TAU), r = g.wide * Math.sqrt(dice.next()) * dice.range(0.6, 1.25), x = g.x + Math.cos(a) * r, z = g.z + Math.sin(a) * r;
-            if (Math.hypot(x, z) < 31 || Math.abs(x - pathX(z)) < (z < 0 ? 13 : 8) || taken.some((t: number[]) => Math.hypot(t[0] - x, t[1] - z) < (t[2] + room) * 0.86)) { continue; }
+            if (Math.hypot(x, z) < 34 || Math.abs(x - pathX(z)) < (z < 0 ? 15 : 10) || nearFort(x, z) || taken.some((t: number[]) => Math.hypot(t[0] - x, t[1] - z) < (t[2] + room) * 0.92)) { continue; }
             hillTree(x, z, size, trees[i]);
             break;
         }
     }
 }
-/** Single trees, set by eye for the first view and for the rim: place, size, letter. */
+/** Single trees, set by eye for the first view and for the rim: broad & golden only! */
 type Single = { x: number; z: number; size: number; sort: string };
 const SINGLES: Single[] = [
-    { x: -9.5, z: -60, size: 0.62, sort: "G" }, { x: -12.6, z: -65, size: 0.90, sort: "G" }, { x: 13.6, z: -49, size: 0.60, sort: "P" }, { x: 16.4, z: -53, size: 0.80, sort: "P" },
-    { x: -20.5, z: -52, size: 1.05, sort: "P" }, { x: -17.6, z: -49, size: 0.72, sort: "P" },
+    { x: -16, z: -60, size: 0.72, sort: "G" }, { x: -20, z: -68, size: 0.92, sort: "G" },
+    { x: 24, z: -50, size: 0.74, sort: "O" }, { x: 28, z: -56, size: 0.88, sort: "G" },
 ];
 for (const t of SINGLES) { hillTree(t.x, t.z, t.size, t.sort); }
 wood.kind = 0;

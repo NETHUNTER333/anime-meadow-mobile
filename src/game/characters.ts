@@ -75,7 +75,7 @@ export const PARTY_MEMBERS: PartyMember[] = [
         stars: 5,
         element: "agni",
         elementLabel: "Agni",
-        weapon: "Agni-Danda (Staff)",
+        weapon: "Agni-Chandra (Blade)",
         role: "Burst DPS",
         color: "#ff7242",
         level: 50,
@@ -200,9 +200,16 @@ export const NPC_PORTRAITS: Record<string, string> = {
     "Agni": CDN_MANIFEST["valen-sunspire"].picture,
     "Vayu": CDN_MANIFEST["ananya-patwardhan"].picture,
     "Nachiketa": CDN_MANIFEST["seoyeon-kwon"].picture,
-    "Tamasura": CDN_MANIFEST["oni-matriarch-benizakura"].picture,
-    "Vritra's Herald": CDN_MANIFEST["crystal-titan-rhodonite"].picture,
-    "Mithila Warden": CDN_MANIFEST["slate-nimbus"].picture,
+    "Tamasura": CDN_MANIFEST["oni-warlord-kurogane-tusk"].picture,
+    "Tamasura, Oni Warlord": CDN_MANIFEST["oni-warlord-kurogane-tusk"].picture,
+    "Vritra's Herald": CDN_MANIFEST["valkyra-froststride"].picture,
+    "Mithila Warden": CDN_MANIFEST["magmor-slagcore"].picture,
+    "Mithila Lava Warden": CDN_MANIFEST["magmor-slagcore"].picture,
+    "Vulkrel Rakshasa": CDN_MANIFEST["bone-golem-vulk"].picture,
+    "Nyra Shadow-Wing": CDN_MANIFEST["obsidian-gargoyle-nyra"].picture,
+    "Zahir Flame-Asura": CDN_MANIFEST["zahir-flamebrand"].picture,
+    "Eryndor Frost Knight": CDN_MANIFEST["eryndor-frostbough"].picture,
+    "Dunewarden Jackal": CDN_MANIFEST["jackal-guardian-anpu"].picture,
 };
 
 export interface OpenGameCharacter {
@@ -218,9 +225,10 @@ export interface OpenGameCharacter {
 
 export const CURATED_OPENGAME_IDS = Object.keys(CDN_MANIFEST);
 
-export async function fetchOpenGameAnimeCharacters(limit = 16, query = ""): Promise<OpenGameCharacter[]> {
+export async function fetchOpenGameAnimeCharacters(limit = 20, query = "", style: "anime" | "all" = "all"): Promise<OpenGameCharacter[]> {
     const qPart = query.trim() ? `&q=${encodeURIComponent(query.trim())}` : "";
-    const res = await fetch(`https://characters.opengame.io/v1/characters?style=anime&limit=${limit}${qPart}`);
+    const sPart = style === "anime" ? "&style=anime" : "";
+    const res = await fetch(`https://characters.opengame.io/v1/characters?limit=${limit}${sPart}${qPart}`);
     if (!res.ok) throw new Error(`OpenGame GCD error (${res.status})`);
     const data = (await res.json()) as {
         results?: Array<{

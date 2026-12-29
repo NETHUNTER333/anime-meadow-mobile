@@ -23,7 +23,7 @@ import { scene } from "clay";
 import { landHeight } from "../field/land";
 import { flare } from "../fx/magic";
 import { instantiateCdnRig, onCdnAssetReady, type MixedRigInstance } from "./asset-cdn";
-import "./imported-world";
+import { updateImportedWorld } from "./imported-world";
 import {
     AYAS_ORES,
     NPC_UMA,
@@ -140,7 +140,7 @@ onCdnAssetReady((id) => upgradeNpcRigs(id));
 
 /* ---------- First Yajna Waypoint Fire Altar (flame seated inside CC0 firepit.glb) ---------- */
 const yajnaGroup = new Group();
-yajnaGroup.position.set(-2.4, landHeight(-2.4, 6.2), 6.2);
+yajnaGroup.position.set(-4.8, landHeight(-4.8, 7.6), 7.6);
 const yFlame = new Mesh(
     new OctahedronGeometry(0.24, 0),
     new MeshBasicMaterial({ color: "#ffae4d", blending: AdditiveBlending, transparent: true, opacity: 0.92 })
@@ -159,7 +159,7 @@ root.add(yajnaGroup);
 
 /* ---------- Naimisharanya Shrine + Flames seated inside CC0 firepit.glb braziers ---------- */
 const shrineGroup = new Group();
-shrineGroup.position.set(-5.8, landHeight(-5.8, -16.8), -16.8);
+shrineGroup.position.set(-5.8, landHeight(-5.8, -18.5), -18.5);
 const shrineAltar = new Mesh(new CylinderGeometry(1.5, 1.85, 0.28, 8), toonMat("#8c7f67"));
 shrineAltar.position.y = 0.14;
 shrineAltar.receiveShadow = true;
@@ -307,9 +307,10 @@ export function updateWorldProps(
         umaDiamond.rotation.y = elapsed * 2.2;
     }
 
+    updateImportedWorld(elapsed);
     yFlame.rotation.y = elapsed * 2.2;
     yFlame.position.y = 1.02 + Math.sin(elapsed * 4.5) * 0.06;
-    tmpPos.set(-2.4, yajnaGroup.position.y + 1.02, 6.2);
+    tmpPos.set(-4.8, yajnaGroup.position.y + 1.02, 7.6);
     flare(tmpPos, 0.68, FLARE_FIRE, 0.5, 0.3);
 
     for (const [id, b] of brazierMeshes.entries()) {

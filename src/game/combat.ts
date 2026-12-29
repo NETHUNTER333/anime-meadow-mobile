@@ -31,6 +31,7 @@ import {
 } from "../pilot/actor";
 import { settings } from "../settings";
 import { instantiateCdnRig, onCdnAssetReady, type MixedRigInstance } from "./asset-cdn";
+import type { WeaponKind } from "./backend";
 import { BHUTAS, resolveSamyoga, type Bhuta } from "./elements";
 import {
     addAyasOre,
@@ -52,15 +53,17 @@ import {
     spawnSlashFx,
     updateSlashFx,
 } from "./slashfx";
-import { ENEMY_CAMPS, PUZZLE_BRAZIERS, YAKSHA_POS } from "./world-data";
+import { ENEMY_CAMPS, PUZZLE_BRAZIERS, YAKSHA_POS, type EnemyKind } from "./world-data";
 import { oreVisuals } from "./world-props";
+import { Box3, Object3D } from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 /* ---------- Enemy Entity ---------- */
 export interface Enemy {
     id: string;
     campId: string;
     name: string;
-    kind: "stalker" | "sentinel" | "shade" | "boss" | "titan" | "warden";
+    kind: EnemyKind;
     cdnId: string;
     rig: MixedRigInstance | null;
     fallback: Group;
@@ -173,23 +176,75 @@ function isBossKind(kind: Enemy["kind"]): boolean {
 }
 
 function cdnIdForEnemyKind(kind: Enemy["kind"]): string {
-    if (kind === "boss") return "oni-matriarch-benizakura";
-    if (kind === "titan") return "crystal-titan-rhodonite";
-    if (kind === "warden") return "slate-nimbus";
-    if (kind === "sentinel") return "aurelia-quartzguard";
-    return "trix-amberfang";
+    switch (kind) {
+        case "boss": return "oni-warlord-kurogane-tusk";
+        case "titan": return "valkyra-froststride";
+        case "warden": return "magmor-slagcore";
+        case "sentinel": return "zahir-flamebrand";
+        case "guardian": return "jackal-guardian-anpu";
+        case "frost_guard": return "eryndor-frostbough";
+        case "shade": return "obsidian-gargoyle-nyra";
+        default: return "bone-golem-vulk";
+    }
+}
+
+function weaponKindForEnemyKind(kind: Enemy["kind"]): WeaponKind {
+    switch (kind) {
+        case "boss": return "mace";
+        case "titan": return "spear";
+        case "warden": return "magic_sword";
+        case "sentinel": return "staff";
+        case "guardian": return "spear";
+        case "frost_guard": return "sword";
+        case "shade": return "magic_sword";
+        default: return "mace";
+    }
+}
+
+const enemyWepLoader = new GLTFLoader();
+const enemyWepProtos = new Map<WeaponKind, Promise<Object3D | null>>();
+
+function getEnemyWeaponProto(kind: WeaponKind): Promise<Object3D | null> {
+    const hit = enemyWepProtos.get(kind);
+    if (hit) return hit;
+    const len = kind === "spear" ? 2.05 : kind === "staff" ? 1.75 : kind === "mace" ? 1.25 : 1.18;
+    const p = new Promise<Object3D | null>((resolve) => {
+        enemyWepLoader.load(
+            `./assets/models/cc0/w_${kind}.glb`,
+            (gltf) => {
+                const root = gltf.scene;
+                root.updateMatrixWorld(true);
+                const box = new Box3().setFromObject(root);
+                const sz = new Vector3();
+                box.getSize(sz);
+                root.scale.setScalar(len / Math.max(0.1, sz.x, sz.y, sz.z));
+                root.updateMatrixWorld(true);
+                const sb = new Box3().setFromObject(root);
+                const c = new Vector3();
+                sb.getCenter(c);
+                root.position.set(-c.x, -sb.min.y - (sb.max.y - sb.min.y) * 0.25, -c.z);
+                const wrap = new Group();
+                wrap.add(root);
+                resolve(wrap);
+            },
+            undefined,
+            () => resolve(null)
+        );
+    });
+    enemyWepProtos.set(kind, p);
+    return p;
 }
 
 export function getActiveBossInfo(): { name: string; hp: number; maxHp: number; element: Bhuta | null; title: string } | null {
     for (const e of enemies) {
         if (!e.alive || !isBossKind(e.kind)) continue;
-        if (Math.hypot(e.x - pilotPos.x, e.z - pilotPos.z) < 26) {
+        if (Math.hypot(e.x - pilotPos.x, e.z - pilotPos.z) < 28) {
             const title =
                 e.kind === "titan"
-                    ? "Himalayan Frost Herald"
+                    ? "Himalayan Frost Demoness"
                     : e.kind === "warden"
-                      ? "Citadel Warden of Mithila"
-                      : "Weaver of Illusions";
+                      ? "Molten Titan of Mithila"
+                      : "Crimson Asura Warlord";
             return { name: e.name, hp: Math.max(0, e.hp), maxHp: e.maxHp, element: e.aura, title };
         }
     }
@@ -204,6 +259,18 @@ function attachEnemyRig(e: Enemy): void {
     e.mesh.add(r.wrapper);
     e.fallback.visible = false;
     e.rig = r;
+    if (r.rightHandBone) {
+        const bone = r.rightHandBone;
+        const wk = weaponKindForEnemyKind(e.kind);
+        void getEnemyWeaponProto(wk).then((proto) => {
+            if (!proto || !e.alive) return;
+            const inst = proto.clone(true);
+            const s = (isBossKind(e.kind) ? 1.18 : 0.9) / Math.max(0.15, r.root.scale.x);
+            inst.scale.multiplyScalar(s);
+            inst.rotation.set(-Math.PI * 0.62, 0, Math.PI * 0.14);
+            bone.add(inst);
+        });
+    }
 }
 
 onCdnAssetReady((id) => {

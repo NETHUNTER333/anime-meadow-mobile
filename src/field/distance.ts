@@ -310,7 +310,7 @@ varying float vBorn;
 void main() {
     float up = risen(aWay.y); vBorn = up; vWay = aWay; vUv = vec2(position.x, position.y);
     vec2 to = normalize(cameraPosition.xz - aSpot.xz); vec3 foot = aSpot.xyz - vec3(0.0, (1.0 - up) * aWay.z, 0.0);
-    vWorld = foot + (vec3(to.y, 0.0, -to.x) * position.x * (aWay.x > 0.72 ? 0.62 : 1.05) + vec3(0.0, position.y, 0.0)) * aSpot.w;
+    vWorld = foot + (vec3(to.y, 0.0, -to.x) * position.x * 1.05 + vec3(0.0, position.y, 0.0)) * aSpot.w;
     gl_Position = up <= 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
 }`,
     fragmentShader: `
@@ -323,17 +323,11 @@ varying vec4 vWay;
 varying float vBorn;
 void main() {
     float s = vWay.x * 57.0, d = 9.0, light = 0.0; vec2 p = vUv;
-    if (vWay.x > 0.72) {
-        // A fir: a narrow cone with drooping tiers.
-        float tier = fract(p.y * 4.5 + 0.2); d = abs(p.x) - (1.0 - p.y) * (0.30 + 0.20 * (1.0 - tier)); d = max(d, 0.08 - p.y);
-        light = clamp(0.5 - p.x * 1.6 + (tier - 0.5) * 0.5, 0.0, 1.0);
-    } else {
-        for (int i = 0; i < 6; i++) {
-            // One broad head with smaller ones round it, over a short trunk.
-            float k = float(i), a = k * 1.7 + s, b = hash1(vec2(k, s + 3.0)), out1 = i == 0 ? 0.0 : 0.17 + 0.08 * b;
-            vec2 o = vec2(cos(a) * out1 * 1.15, 0.55 + sin(a) * out1), q = p - o; float r = i == 0 ? 0.27 : 0.15 + 0.07 * hash1(vec2(s + k, 5.0)), e = length(q) - r;
-            if (e < d) { d = e; light = clamp(0.52 + dot(q / r, vec2(-0.42, 0.60)), 0.0, 1.0); }
-        }
+    for (int i = 0; i < 6; i++) {
+        // Broad painterly canopy head with smaller crowns round it, over a short trunk (no cone firs!).
+        float k = float(i), a = k * 1.7 + s, b = hash1(vec2(k, s + 3.0)), out1 = i == 0 ? 0.0 : 0.17 + 0.08 * b;
+        vec2 o = vec2(cos(a) * out1 * 1.15, 0.55 + sin(a) * out1), q = p - o; float r = i == 0 ? 0.27 : 0.15 + 0.07 * hash1(vec2(s + k, 5.0)), e = length(q) - r;
+        if (e < d) { d = e; light = clamp(0.52 + dot(q / r, vec2(-0.42, 0.60)), 0.0, 1.0); }
     }
     d += (noise2(p * 17.0 + s) - 0.5) * 0.10;
     d = min(d, max(abs(p.x) - 0.035, p.y - 0.4));

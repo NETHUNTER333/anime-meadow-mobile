@@ -277,12 +277,20 @@
         <div id="panel-opengame" class="modal-body" hidden>
           <div class="og-banner">
             <p>
-              Curated anime rigs &amp; live search from <strong>characters.opengame.io</strong> (streamed live, never bundled in git).
+              Stream or equip any character &amp; demon live from <strong>characters.opengame.io</strong> (52-bone Mixamo rigs, never bloated in git).
             </p>
             <div class="og-actions">
-              <input id="og-search" class="og-input" type="text" placeholder="Search (e.g. warrior, vajra, sage)" />
+              <input id="og-search" class="og-input" type="text" placeholder="Search (e.g. demon, oni, golem, sage)" />
               <button id="btn-og-search" class="gold-btn-sm" type="button">Search</button>
               <button id="btn-og-reset" class="slate-btn" type="button">Built-in Rig</button>
+            </div>
+            <div class="og-chips" aria-label="Quick database filters">
+              <button type="button" class="slot-chip og-chip" data-q="">Curated</button>
+              <button type="button" class="slot-chip og-chip" data-q="demon">Demons</button>
+              <button type="button" class="slot-chip og-chip" data-q="oni">Oni</button>
+              <button type="button" class="slot-chip og-chip" data-q="golem">Golems</button>
+              <button type="button" class="slot-chip og-chip" data-q="knight">Knights</button>
+              <button type="button" class="slot-chip og-chip" data-q="flame">Flame</button>
             </div>
           </div>
           <p id="og-status" class="og-status" hidden></p>
@@ -351,22 +359,51 @@
       </div>
     </div>
 
-    <!-- Atmospheric Vedic dawn loading overlay -->
+    <!-- Mythic Pre-Game Launcher & HD Resource Downloader -->
     <div id="loading-screen" class="loading-screen" role="status" aria-live="polite">
-      <div class="loading-card">
-        <div class="loading-emblem" aria-hidden="true">
-          <img src="./icons/icon-192.png" alt="" />
+      <div class="launcher-card">
+        <div class="launcher-top">
+          <div class="loading-emblem" aria-hidden="true">
+            <img src="./icons/icon-192.png" alt="" />
+          </div>
+          <div>
+            <p class="launcher-sanskrit">ऋत &bull; वेदों की गूँज</p>
+            <h1 class="loading-title">Rta: Echoes of the Vedas</h1>
+            <p class="launcher-sub">Open-World Vedic ARPG &bull; Himalayas, 3 Forts &amp; 15 Unique Heroes/Demons</p>
+          </div>
         </div>
-        <h1 class="loading-title">Rta: Echoes of the Vedas</h1>
-        <p id="loading-status" class="loading-status">Awakening Saraswati Riverbank&hellip;</p>
-        <div class="loading-track">
-          <div id="loading-fill" class="loading-fill"></div>
+
+        <div id="launcher-cast" class="launcher-cast" aria-label="Featured heroes and demons">
+          <div class="lc-chip"><i class="lc-ring"><img src="https://characters.opengame.io/i/rohan-kapoor/t-front.43c4828a42f01533.1024.webp" alt="Jijnasu" /></i><span>Jijnasu</span></div>
+          <div class="lc-chip"><i class="lc-ring"><img src="https://characters.opengame.io/i/valen-sunspire/t-front.ee116bf6c6530406.1024.webp" alt="Agni" /></i><span>Agni</span></div>
+          <div class="lc-chip"><i class="lc-ring"><img src="https://characters.opengame.io/i/devika-menon/t-front.a49c252050d08337.1024.webp" alt="Uma" /></i><span>Uma</span></div>
+          <div class="lc-chip demon"><i class="lc-ring"><img src="https://characters.opengame.io/i/oni-warlord-kurogane-tusk/t-front.c91a25122372182f.1024.webp" alt="Tamasura" /></i><span>Tamasura</span></div>
+          <div class="lc-chip demon"><i class="lc-ring"><img src="https://characters.opengame.io/i/valkyra-froststride/t-front.dd92facc2b672e82.1024.webp" alt="Valkyra" /></i><span>Valkyra</span></div>
+          <div class="lc-chip demon"><i class="lc-ring"><img src="https://characters.opengame.io/i/magmor-slagcore/t-front.e037a83e286a1f62.1024.webp" alt="Magmor" /></i><span>Magmor</span></div>
+        </div>
+
+        <div class="launcher-dl-box">
+          <div class="launcher-dl-head">
+            <span id="loading-status" class="loading-status">Preparing Bharata-Varsha&hellip;</span>
+            <span id="dl-pack-meta" class="dl-pack-meta">Checking cache&hellip;</span>
+          </div>
+          <div class="loading-track">
+            <div id="loading-fill" class="loading-fill"></div>
+          </div>
+        </div>
+
+        <div id="launcher-actions" class="launcher-actions" hidden>
+          <button id="btn-launch-dl" class="gold-btn launcher-primary" type="button">Download Core &amp; Play (Fullscreen)</button>
+          <div class="launcher-sec-row">
+            <button id="btn-launch-full" class="slate-btn" type="button">Download All 15 HD Rigs</button>
+            <button id="btn-launch-skip" class="slate-btn" type="button">Enter Now (Stream)</button>
+          </div>
         </div>
       </div>
     </div>
 
     <div id="error-screen" class="loading-screen error-screen" hidden>
-      <div class="loading-card">
+      <div class="launcher-card">
         <h1 class="loading-title">Unable to start</h1>
         <p id="error-message" class="loading-status">WebGL2 is required.</p>
       </div>

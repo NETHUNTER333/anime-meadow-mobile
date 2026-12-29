@@ -64,8 +64,8 @@ export const LANDMARKS: Landmark[] = [
         name: "Naimisharanya Fort",
         subtitle: "Western Stone Stronghold",
         region: "Naimisharanya",
-        x: -24.0,
-        z: -15.5,
+        x: -26.0,
+        z: -14.0,
         kind: "fort",
     },
     {
@@ -74,7 +74,7 @@ export const LANDMARKS: Landmark[] = [
         subtitle: "Himalayan Summit Fortress",
         region: "Himavat",
         x: 6.0,
-        z: -54.0,
+        z: -52.0,
         kind: "citadel",
     },
     {
@@ -82,7 +82,7 @@ export const LANDMARKS: Landmark[] = [
         name: "Mithila Royal Fort",
         subtitle: "Citadel of Ten Thousand Questions",
         region: "Mithila",
-        x: 38.0,
+        x: 36.0,
         z: -22.0,
         kind: "fort",
     },
@@ -91,7 +91,7 @@ export const LANDMARKS: Landmark[] = [
         name: "Saraswati Mandir",
         subtitle: "Ancient Khajuraho Sanctuary",
         region: "Saraswati",
-        x: -33.0,
+        x: -36.0,
         z: 27.0,
         kind: "temple",
     },
@@ -100,9 +100,23 @@ export const LANDMARKS: Landmark[] = [
 export const NPC_UMA = {
     name: "Uma Haimavati",
     role: "Voice of Brahman",
-    x: 3.4,
-    z: 1.4,
+    x: 5.4,
+    z: 2.4,
 };
+
+export interface UpdraftDef {
+    x: number;
+    z: number;
+    radius: number;
+    lift: number;
+}
+
+export const UPDRAFTS: UpdraftDef[] = [
+    { x: 7.2, z: -9.0, radius: 2.6, lift: 12.0 },
+    { x: -16.0, z: -14.5, radius: 2.8, lift: 13.5 },
+    { x: 14.0, z: -50.0, radius: 3.0, lift: 14.5 },
+    { x: 32.0, z: -14.0, radius: 2.8, lift: 13.0 },
+];
 
 export interface DialogueLine {
     speaker: string;
@@ -110,6 +124,17 @@ export interface DialogueLine {
     color: string;
     text: string;
 }
+
+export type EnemyKind =
+    | "stalker"
+    | "rakshasa"
+    | "sentinel"
+    | "shade"
+    | "guardian"
+    | "frost_guard"
+    | "boss"
+    | "titan"
+    | "warden";
 
 export interface EnemyCampDef {
     id: string;
@@ -120,7 +145,7 @@ export interface EnemyCampDef {
     achievementId?: string;
     enemies: Array<{
         name: string;
-        kind: "stalker" | "sentinel" | "shade" | "boss" | "titan" | "warden";
+        kind: EnemyKind;
         element: Bhuta | null;
         maxHp: number;
         ox: number;
@@ -132,68 +157,68 @@ export const ENEMY_CAMPS: EnemyCampDef[] = [
     {
         id: "camp_east",
         name: "East Banyan Shadows",
-        x: 13.5,
-        z: -5.5,
+        x: 15.5,
+        z: -6.5,
         enemies: [
-            { name: "Tamasa Stalker", kind: "stalker", element: "agni", maxHp: 900, ox: -2.0, oz: 1.4 },
-            { name: "Asura Ravager", kind: "stalker", element: null, maxHp: 1120, ox: 1.2, oz: -1.8 },
+            { name: "Vulkrel Rakshasa", kind: "rakshasa", element: "agni", maxHp: 980, ox: -2.6, oz: 1.8 },
+            { name: "Nyra Shadow-Wing", kind: "shade", element: "akasha", maxHp: 1120, ox: 2.0, oz: -2.2 },
         ],
     },
     {
         id: "camp_west",
         name: "West Moss Outcrop",
-        x: -13.5,
-        z: 4.5,
+        x: -15.5,
+        z: 5.5,
         enemies: [
-            { name: "Apas Sentinel", kind: "sentinel", element: "apas", maxHp: 1150, ox: -1.8, oz: 1.2 },
-            { name: "Bronze Guard", kind: "stalker", element: "prithvi", maxHp: 1050, ox: 1.6, oz: -1.6 },
+            { name: "Dunewarden Jackal", kind: "guardian", element: "apas", maxHp: 1180, ox: -2.4, oz: 1.6 },
+            { name: "Zahir Flame-Asura", kind: "sentinel", element: "agni", maxHp: 1120, ox: 2.2, oz: -2.0 },
         ],
     },
     {
         id: "camp_north",
         name: "Naimisharanya Fort",
         x: -26.0,
-        z: -28.0,
+        z: -31.0,
         isFort: true,
         achievementId: "naimisha_fort",
         enemies: [
-            { name: "Fort Stalker", kind: "stalker", element: "agni", maxHp: 1200, ox: -2.8, oz: 4.5 },
-            { name: "Tamasura, Weaver", kind: "boss", element: "akasha", maxHp: 3400, ox: 0, oz: 2.0 },
+            { name: "Spireclaw Fiend", kind: "shade", element: "akasha", maxHp: 1320, ox: -3.8, oz: 4.5 },
+            { name: "Tamasura, Oni Warlord", kind: "boss", element: "agni", maxHp: 3800, ox: 0, oz: 2.0 },
         ],
     },
     {
         id: "camp_himalaya",
         name: "Kailasha Citadel",
         x: 6.0,
-        z: -72.0,
+        z: -74.0,
         isFort: true,
         achievementId: "himalaya_citadel",
         enemies: [
-            { name: "Frost Sentinel", kind: "sentinel", element: "apas", maxHp: 1650, ox: -3.2, oz: 5.5 },
-            { name: "Vritra's Herald", kind: "titan", element: "apas", maxHp: 4600, ox: 0, oz: 1.8 },
+            { name: "Eryndor Frost Knight", kind: "frost_guard", element: "apas", maxHp: 1750, ox: -4.2, oz: 5.5 },
+            { name: "Vritra's Herald", kind: "titan", element: "apas", maxHp: 4900, ox: 0, oz: 1.8 },
         ],
     },
     {
         id: "camp_mithila",
         name: "Mithila Royal Fort",
-        x: 54.0,
+        x: 56.0,
         z: -22.0,
         isFort: true,
         achievementId: "mithila_fort",
         enemies: [
-            { name: "Royal Guard", kind: "stalker", element: "prithvi", maxHp: 1550, ox: -3.0, oz: 5.2 },
-            { name: "Mithila Warden", kind: "warden", element: "akasha", maxHp: 4200, ox: 0, oz: 1.5 },
+            { name: "Flamebrand Guard", kind: "sentinel", element: "agni", maxHp: 1650, ox: -4.0, oz: 5.2 },
+            { name: "Mithila Lava Warden", kind: "warden", element: "agni", maxHp: 4500, ox: 0, oz: 1.5 },
         ],
     },
 ];
 
-export const YAKSHA_POS = { x: 0.0, z: -3.0 };
+export const YAKSHA_POS = { x: 0.0, z: -6.2 };
 
-export const SHRINE_CENTER = { x: -5.8, z: -16.8 };
+export const SHRINE_CENTER = { x: -5.8, z: -18.5 };
 export const PUZZLE_BRAZIERS = [
-    { id: "brazier_1", x: -8.2, z: -15.0 },
-    { id: "brazier_2", x: -3.4, z: -15.0 },
-    { id: "brazier_3", x: -5.8, z: -19.2 },
+    { id: "brazier_1", x: -9.4, z: -16.2 },
+    { id: "brazier_2", x: -2.2, z: -16.2 },
+    { id: "brazier_3", x: -5.8, z: -22.2 },
 ];
 
 export const SOMA_LOTUSES = [

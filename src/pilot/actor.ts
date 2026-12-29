@@ -5,11 +5,13 @@ import {
     AnimationMixer,
     Bone,
     Box3,
+    BoxGeometry,
     Color,
     ConeGeometry,
     CylinderGeometry,
     DataTexture,
     DoubleSide,
+    ExtrudeGeometry,
     Group,
     MathUtils,
     Mesh,
@@ -21,6 +23,7 @@ import {
     OctahedronGeometry,
     RedFormat,
     RingGeometry,
+    Shape,
     TorusGeometry,
     Vector3,
 } from "three";
@@ -43,6 +46,7 @@ import { PARTY_MEMBERS, type PartyMember, fetchOpenGameCharacterDetail } from ".
 import { BHUTAS, type Bhuta } from "../game/elements";
 import { getEquippedWeapon, state } from "../game/quests";
 import { sfx } from "../game/sfx";
+import { UPDRAFTS } from "../game/world-data";
 import { START } from "../graybox/layout";
 import { light } from "../world/light";
 import { GAITS, type Gait } from "./gaits";
@@ -67,16 +71,66 @@ const heroFx = new Group();
 heroFx.name = "HeroFx";
 scene.add(heroFx);
 
-// Vayu-Vastra Silk Wind Glider Shawl Wings (only visible while gliding)
+// Real Sculpted Vayu-Vastra Silk & Brass Wind Glider (swept gull-wings + bamboo/brass spars + waving silk ribbons!)
 const wingGroup = new Group();
-const wingMat = new MeshBasicMaterial({ color: "#80f0d6", transparent: true, opacity: 0.72, side: DoubleSide, blending: AdditiveBlending });
+const gliderPivot = new Group();
+gliderPivot.position.set(0, 1.74, -0.02);
+wingGroup.add(gliderPivot);
+
+const silkMainMat = new MeshStandardMaterial({ color: "#f6ecd4", roughness: 0.55, metalness: 0.08, side: DoubleSide });
+const silkGoldMat = new MeshStandardMaterial({ color: "#df9d36", roughness: 0.42, metalness: 0.25, side: DoubleSide });
+const sparMat = new MeshStandardMaterial({ color: "#4d351b", roughness: 0.6, metalness: 0.4 });
+const trimMat = new MeshBasicMaterial({ color: "#68f0cf", transparent: true, opacity: 0.78, side: DoubleSide });
+
+// Central keel spar & handle drop bar
+const keel = new Mesh(new CylinderGeometry(0.025, 0.032, 1.15, 8), sparMat);
+keel.rotation.x = Math.PI / 2;
+gliderPivot.add(keel);
+const gripBar = new Mesh(new CylinderGeometry(0.018, 0.018, 0.48, 8), sparMat);
+gripBar.rotation.z = Math.PI / 2;
+gripBar.position.set(0, -0.26, 0.08);
+gliderPivot.add(gripBar);
+const gliderRibbons: Mesh[] = [];
+
 for (const side of [-1, 1]) {
-    const wing = new Mesh(new ConeGeometry(0.55, 1.35, 3), wingMat);
-    wing.scale.set(1, 0.14, 1);
-    wing.position.set(side * 0.68, 1.48, -0.25);
-    wing.rotation.z = side * -1.35;
-    wing.rotation.y = side * 0.35;
-    wingGroup.add(wing);
+    const sailShape = new Shape();
+    sailShape.moveTo(0, 0.46);
+    sailShape.quadraticCurveTo(0.85, 0.40, 1.65, -0.10);
+    sailShape.quadraticCurveTo(1.22, -0.36, 0.85, -0.24);
+    sailShape.quadraticCurveTo(0.45, -0.50, 0, -0.38);
+    sailShape.closePath();
+    const sailGeo = new ExtrudeGeometry(sailShape, { depth: 0.022, bevelEnabled: false, curveSegments: 8 });
+    sailGeo.rotateX(-Math.PI / 2);
+    const wing = new Mesh(sailGeo, silkMainMat);
+    wing.scale.x = side;
+    wing.rotation.z = side * 0.14;
+    gliderPivot.add(wing);
+
+    // Leading saffron gold trim panel
+    const accent = new Mesh(new BoxGeometry(1.55, 0.032, 0.13), silkGoldMat);
+    accent.position.set(side * 0.74, 0.035, 0.22);
+    accent.rotation.y = side * -0.34;
+    accent.rotation.z = side * 0.14;
+    gliderPivot.add(accent);
+
+    // Glowing jade wind-rune wingtip ribbon
+    const tip = new Mesh(new BoxGeometry(0.42, 0.018, 0.05), trimMat);
+    tip.position.set(side * 1.44, 0.17, -0.02);
+    tip.rotation.y = side * -0.55;
+    tip.rotation.z = side * 0.2;
+    gliderPivot.add(tip);
+
+    // Support brace down to grip bar
+    const strut = new Mesh(new CylinderGeometry(0.012, 0.012, 0.56, 6), sparMat);
+    strut.position.set(side * 0.24, -0.14, 0.04);
+    strut.rotation.z = side * -0.7;
+    gliderPivot.add(strut);
+
+    // Trailing silk ribbon waving in wind
+    const rib = new Mesh(new BoxGeometry(0.09, 0.01, 0.88), silkGoldMat);
+    rib.position.set(side * 0.42, -0.02, -0.82);
+    gliderPivot.add(rib);
+    gliderRibbons.push(rib);
 }
 wingGroup.visible = false;
 heroFx.add(wingGroup);
@@ -442,8 +496,12 @@ export function getActiveHeroElement(): Bhuta {
     return activeHero.id === "seeker" ? state.seekerElement : activeHero.element;
 }
 
+let gliderOpen = false;
+let lastGlidingState = false;
+let glideRoll = 0;
+
 export function getActiveHeroSpeedMul(): number {
-    return activeHero.speedMul * (rathaActive ? 1.65 : 1) * speedBuffMul;
+    return activeHero.speedMul * (rathaActive ? 1.65 : 1) * (gliderOpen ? 1.48 : 1) * speedBuffMul;
 }
 
 export function setSpeedBuffMul(mul: number): void {
@@ -466,22 +524,37 @@ export function isAirborne(): boolean {
     return airY > 0.08;
 }
 
+export function isGliding(): boolean {
+    return gliderOpen;
+}
+
 export function isRathaActive(): boolean {
     return rathaActive;
 }
 
 export function toggleRatha(): boolean {
     rathaActive = !rathaActive;
+    if (rathaActive) gliderOpen = false;
     sfx.swap();
     spawnBurst(pilotPos.x, pilotPos.z, "#f5cc66", 20, 0.5);
     return rathaActive;
 }
 
 export function jumpPilot(): void {
-    if (airY <= 0.08) {
-        velY = 6.2;
+    if (airY <= 0.12) {
+        velY = 7.4;
+        gliderOpen = false;
         playHeroAnim("jump", 0.45);
         sfx.dodge();
+    } else {
+        // Double-tap Space / Glide mid-air toggles the sculpted Vayu-Vastra wind glider!
+        gliderOpen = !gliderOpen;
+        if (gliderOpen) {
+            rathaActive = false;
+            if (velY < -1.0) velY = -0.4;
+            sfx.skill("vayu");
+            spawnBurst(pilotPos.x, pilotPos.z, "#7deed4", 12, 1.2);
+        }
     }
 }
 
@@ -536,7 +609,7 @@ export function setPartyMember(member: PartyMember, playFx = true): void {
     manualCustomRig = null;
     setPalette(member.coatTint, member.hairTint, member.auraColor);
     const elColor = BHUTAS[member.id === "seeker" ? state.seekerElement : member.element].color;
-    wingMat.color.set(elColor);
+    trimMat.color.set(elColor);
 
     if (!attachHeroCdnRig(member.openGameId)) {
         if (activeCdnRig) activeCdnRig.wrapper.visible = false;
@@ -714,13 +787,33 @@ export function updatePilot(
     clock += real;
     if (actionLockTimer > 0) actionLockTimer -= real;
 
+    // Check swirling Wind Updraft Geysers for instant soaring lift!
+    let inUpdraft = false;
+    for (const u of UPDRAFTS) {
+        if (Math.hypot(pilotPos.x - u.x, pilotPos.z - u.z) <= u.radius && airY < 16.5) {
+            inUpdraft = true;
+            rathaActive = false;
+            gliderOpen = true;
+            velY = Math.min(u.lift, Math.max(velY, 4.2) + 26.0 * real);
+            break;
+        }
+    }
+
+    if (airY > 0.35 && glideHeld && velY < 0.2) gliderOpen = true;
+    const gliding = airY > 0.28 && (gliderOpen || (glideHeld && velY < 0));
+    if (gliding !== lastGlidingState) {
+        lastGlidingState = gliding;
+        if (gliding) spawnBurst(pilotPos.x, pilotPos.z, "#9bf7e3", 10, 1.4);
+    }
+
     if (dashTimer > 0) {
         dashTimer -= real;
         pilotPos.x += dashVelX * real;
         pilotPos.z += dashVelZ * real;
     } else {
-        pilotVel.x = MathUtils.damp(pilotVel.x, wishX, 10, real);
-        pilotVel.z = MathUtils.damp(pilotVel.z, wishZ, 10, real);
+        const dampRate = gliding ? 3.2 : 10.0;
+        pilotVel.x = MathUtils.damp(pilotVel.x, wishX, dampRate, real);
+        pilotVel.z = MathUtils.damp(pilotVel.z, wishZ, dampRate, real);
         pilotPos.x += pilotVel.x * real;
         pilotPos.z += pilotVel.z * real;
     }
@@ -733,13 +826,16 @@ export function updatePilot(
         pilotPos.z *= ARENA_REACH / far;
     }
 
-    const gliding = airY > 0.2 && velY < 0 && glideHeld;
-    velY += (gliding ? -2.4 : -16.5) * real;
-    if (gliding && velY < -1.35) velY = -1.35;
+    if (!inUpdraft) {
+        velY += (gliding ? -2.2 : -16.5) * real;
+        if (gliding && velY < -1.45) velY = -1.45;
+    }
     airY += velY * real;
-    if (airY < 0) {
+    if (airY <= 0) {
+        if (gliderOpen) spawnBurst(pilotPos.x, pilotPos.z, "#e9f7d6", 10, 0.2);
         airY = 0;
         velY = 0;
+        gliderOpen = false;
     }
 
     const groundY = landHeight(pilotPos.x, pilotPos.z) * MathUtils.smoothstep(day, 0, 0.85);
@@ -750,14 +846,24 @@ export function updatePilot(
     if (speed > 0.15 && dashTimer <= 0) {
         const targetYaw = Math.atan2(pilotVel.x, pilotVel.z);
         const diff = wrapAngle(targetYaw - facingYaw);
-        facingYaw += diff * (1 - Math.exp(-12 * real));
+        facingYaw += diff * (1 - Math.exp((gliding ? -7 : -12) * real));
     }
     turnRate = wrapAngle(facingYaw - prevYaw) / real;
 
     heroFx.position.copy(pilotPos);
     heroFx.rotation.set(0, facingYaw, 0);
     wingGroup.visible = gliding;
-    if (gliding) wingGroup.rotation.x = Math.sin(clock * 5.0) * 0.08;
+    if (gliding) {
+        glideRoll = MathUtils.damp(glideRoll, MathUtils.clamp(-turnRate * 0.18, -0.42, 0.42), 8, real);
+        gliderPivot.rotation.z = glideRoll;
+        gliderPivot.rotation.x = MathUtils.damp(gliderPivot.rotation.x, inUpdraft ? -0.18 : 0.1 + Math.sin(clock * 4.5) * 0.035, 8, real);
+        gliderRibbons.forEach((rib, idx) => {
+            rib.rotation.x = -0.18 + Math.sin(clock * 11 + idx * 1.4) * 0.16;
+            rib.rotation.y = Math.cos(clock * 8 + idx) * 0.09;
+        });
+    } else {
+        glideRoll = 0;
+    }
     rathaGroup.visible = rathaActive;
     if (rathaActive) {
         const gallop = speed > 0.5 ? Math.sin(clock * 12) * 0.06 : Math.sin(clock * 2.5) * 0.02;
@@ -775,7 +881,7 @@ export function updatePilot(
     // 1. Cached OpenGame GCD Hero with full shared 168-clip Mixamo animations!
     if (activeCdnRig) {
         activeCdnRig.wrapper.position.copy(pilotPos);
-        activeCdnRig.wrapper.rotation.set(0, facingYaw, 0);
+        activeCdnRig.wrapper.rotation.set(0, facingYaw, gliding ? glideRoll * 0.45 : 0);
         if (actionLockTimer <= 0) {
             if (airY > 0.2) activeCdnRig.play("fall");
             else if (rathaActive || speed < 0.35) activeCdnRig.play("idle");
