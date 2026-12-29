@@ -329,11 +329,13 @@ async function boot(): Promise<void> {
     });
 
     loadingStatus.textContent = "Growing the meadow…";
-    const [game, revealMod, viewMod, soundMod] = await Promise.all([
+    const [game, revealMod, viewMod, soundMod, hudMod, sfxMod] = await Promise.all([
       import("../../main"),
       import("../reveal"),
       import("../view"),
       import("../sound"),
+      import("../game/hud"),
+      import("../game/sfx"),
     ]);
 
     ensureLightUniforms();
@@ -341,16 +343,20 @@ async function boot(): Promise<void> {
       revealMod.finish();
     }
 
+    const hud = hudMod.initHud();
+
     // Wire HUD actions
     btnReplay.addEventListener("click", (e) => {
       e.stopPropagation();
       unlockAudioContext();
       dismissHint();
+      hud.closeModals();
       revealMod.restart();
       viewMod.toFirstView();
     });
 
     const syncMuteUi = (muted: boolean) => {
+      sfxMod.setSfxMuted(muted);
       btnSound.setAttribute("aria-pressed", String(muted));
       iconSoundOn.hidden = muted;
       iconSoundOff.hidden = !muted;
@@ -410,11 +416,13 @@ async function boot(): Promise<void> {
 
     const tick = (now: number) => {
       requestAnimationFrame(tick);
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      const rawMs = Math.max(1, now - lastTime);
+      const dt = Math.min(0.05, Math.max(0.001, rawMs / 1000));
       lastTime = now;
 
       game.update(dt);
       game.lateUpdate(dt);
+      hud.update(dt, rawMs);
       endInputFrame();
 
       frameCount += 1;

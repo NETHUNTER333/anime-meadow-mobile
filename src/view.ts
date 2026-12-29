@@ -3,14 +3,20 @@ import { KeyboardCode, input, renderer, scene } from "clay";
 import { landHeight } from "./field/land";
 import { START } from "./graybox/layout";
 import { mobileInput } from "./web/mobile-input";
-import { pilotPos, resetPilot, updatePilot } from "./pilot/actor";
+import {
+    getActiveHeroSpeedMul,
+    onPilotTeleport,
+    pilotPos,
+    resetPilot,
+    updatePilot,
+} from "./pilot/actor";
 
 /**
- * Third-person chase camera orbiting behind the pilot.
- * - Left thumbstick / WASD / arrows move the pilot across the meadow.
+ * Third-person chase camera orbiting behind the active character.
+ * - Left thumbstick / WASD / arrows move the hero across the meadow.
  * - Shift / RUN toggle / full stick push sprints (smoothly transitioning stroll -> walk -> jog -> run -> sprint).
  * - Drag / right-side swipe orbits camera yaw and pitch around her.
- * - Wheel / pinch / Q and E / Up and Down buttons zoom distance smoothly.
+ * - Wheel / pinch / Q and E / Zoom buttons adjust camera distance smoothly.
  */
 const LOOK_HEIGHT = 1.24;
 const MIN_DIST = 1.5;
@@ -35,6 +41,20 @@ const focus = new Vector3(START.x, LOOK_HEIGHT, START.z - 0.6);
 const camPos = new Vector3();
 let idle = true;
 let clock = 0;
+let inputBlocked = false;
+
+onPilotTeleport((x, z) => {
+    focus.set(x, pilotPos.y + LOOK_HEIGHT, z);
+    idle = false;
+});
+
+export function setViewInputBlocked(blocked: boolean): void {
+    inputBlocked = blocked;
+}
+
+export function getCamYaw(): number {
+    return orbit.yaw;
+}
 
 /** Where the pilot's feet are; grass and bushes part around her as she walks. */
 export const walker = new Vector3();
@@ -64,33 +84,39 @@ export function updateView(dt: number, day = 1): void {
     clock += real;
     const touch = mobileInput.consumeDeltas();
 
-    if (input.pointer.isDown(0) || input.pointer.isDown(2)) {
-        const k = 2.4 / Math.max(300, window.innerHeight);
-        orbit.yawGoal -= input.pointer.movementX * k;
-        orbit.pitchGoal = MathUtils.clamp(orbit.pitchGoal + input.pointer.movementY * k, -0.35, 0.95);
-        idle = idle && Math.abs(input.pointer.movementX) + Math.abs(input.pointer.movementY) === 0;
-    }
-    if (touch.yaw !== 0 || touch.pitch !== 0) {
-        orbit.yawGoal -= touch.yaw;
-        orbit.pitchGoal = MathUtils.clamp(orbit.pitchGoal + touch.pitch, -0.35, 0.95);
-        idle = false;
-    }
+    let ahead = 0;
+    let aside = 0;
+    let zoomHold = 0;
 
-    const keyAhead = held("KeyW", "ArrowUp") - held("KeyS", "ArrowDown");
-    const keyAside = held("KeyD", "ArrowRight") - held("KeyA", "ArrowLeft");
-    const keyZoom = held("KeyQ", "PageDown") - held("KeyE", "PageUp");
-    const ahead = MathUtils.clamp(keyAhead + mobileInput.moveForward, -1, 1);
-    const aside = MathUtils.clamp(keyAside + mobileInput.moveRight, -1, 1);
-    const zoomHold = MathUtils.clamp(keyZoom - mobileInput.altitude, -1, 1);
+    if (!inputBlocked) {
+        if (input.pointer.isDown(0) || input.pointer.isDown(2)) {
+            const k = 2.4 / Math.max(300, window.innerHeight);
+            orbit.yawGoal -= input.pointer.movementX * k;
+            orbit.pitchGoal = MathUtils.clamp(orbit.pitchGoal + input.pointer.movementY * k, -0.35, 0.95);
+            idle = idle && Math.abs(input.pointer.movementX) + Math.abs(input.pointer.movementY) === 0;
+        }
+        if (touch.yaw !== 0 || touch.pitch !== 0) {
+            orbit.yawGoal -= touch.yaw;
+            orbit.pitchGoal = MathUtils.clamp(orbit.pitchGoal + touch.pitch, -0.35, 0.95);
+            idle = false;
+        }
 
-    orbit.distGoal = MathUtils.clamp(
-        orbit.distGoal + input.pointer.wheelDeltaY * 0.003 + touch.height * 0.7 + zoomHold * 3.5 * real,
-        MIN_DIST,
-        MAX_DIST
-    );
+        const keyAhead = held("KeyW", "ArrowUp") - held("KeyS", "ArrowDown");
+        const keyAside = held("KeyD", "ArrowRight") - held("KeyA", "ArrowLeft");
+        const keyZoom = held("KeyQ", "PageDown") - held("KeyE", "PageUp");
+        ahead = MathUtils.clamp(keyAhead + mobileInput.moveForward, -1, 1);
+        aside = MathUtils.clamp(keyAside + mobileInput.moveRight, -1, 1);
+        zoomHold = MathUtils.clamp(keyZoom - mobileInput.altitude, -1, 1);
 
-    if (Math.abs(ahead) > 0.02 || Math.abs(aside) > 0.02 || zoomHold !== 0 || input.pointer.wheelDeltaY !== 0 || touch.height !== 0) {
-        idle = false;
+        orbit.distGoal = MathUtils.clamp(
+            orbit.distGoal + input.pointer.wheelDeltaY * 0.003 + touch.height * 0.7 + zoomHold * 3.5 * real,
+            MIN_DIST,
+            MAX_DIST
+        );
+
+        if (Math.abs(ahead) > 0.02 || Math.abs(aside) > 0.02 || zoomHold !== 0 || input.pointer.wheelDeltaY !== 0 || touch.height !== 0) {
+            idle = false;
+        }
     }
 
     orbit.yaw = MathUtils.damp(orbit.yaw, orbit.yawGoal, 14, real);
@@ -100,7 +126,7 @@ export function updateView(dt: number, day = 1): void {
     // Move character relative to camera yaw.
     const stickMag = Math.min(1, Math.hypot(ahead, aside));
     const sprinting = held("ShiftLeft", "ShiftRight") > 0 || mobileInput.sprinting || Math.hypot(mobileInput.moveForward, mobileInput.moveRight) > 0.92;
-    const maxSpeed = sprinting ? 6.8 : 3.2;
+    const maxSpeed = (sprinting ? 6.8 : 3.2) * getActiveHeroSpeedMul();
     let wishX = 0;
     let wishZ = 0;
     if (stickMag > 0.04) {

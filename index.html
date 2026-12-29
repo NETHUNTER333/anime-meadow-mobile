@@ -6,28 +6,63 @@
       name="viewport"
       content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#5ea2d6" />
+    <meta name="theme-color" content="#243043" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Anime Meadow" />
     <meta
       name="description"
-      content="Explore a sunlit procedural anime meadow with touch controls on Android, mobile, and desktop."
+      content="Explore Dawn Meadow — an optimized mobile anime 3D adventure with Genshin-style map, storyline quests, party switching, and live OpenGame characters."
     />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" type="image/png" href="./icons/icon-192.png" />
     <link rel="apple-touch-icon" href="./icons/icon-192.png" />
-    <title>Anime Meadow</title>
+    <title>Anime Meadow — Chronicles of Dawn</title>
   </head>
   <body>
     <canvas id="scene-canvas" aria-label="Anime Meadow 3D scene"></canvas>
 
-    <!-- Minimal top-right action bar -->
+    <!-- Top-left: Genshin-style Minimap + FPS badge + Quest Tracker -->
+    <aside id="hud-left" class="hud-left" aria-label="Map and active quest">
+      <div class="minimap-row">
+        <button id="btn-minimap" class="minimap-wrap" type="button" title="Open World Map (Tab)" aria-label="Open World Map">
+          <canvas id="minimap-canvas" width="184" height="184"></canvas>
+          <span class="minimap-north" aria-hidden="true">N</span>
+        </button>
+        <div class="minimap-meta">
+          <div id="fps-pill" class="fps-pill" aria-live="off">-- FPS</div>
+          <div id="wisp-pill" class="wisp-pill" title="Spirit Wisps found">
+            <span class="wisp-dot" aria-hidden="true"></span>
+            <span id="wisp-count">0/6</span>
+          </div>
+        </div>
+      </div>
+
+      <button id="quest-tracker" class="quest-tracker" type="button" title="Open Quest Log (J)">
+        <span class="qt-diamond" aria-hidden="true"></span>
+        <span class="qt-body">
+          <span id="qt-title" class="qt-title">Act I • Wake the Clearing</span>
+          <span id="qt-sub" class="qt-sub">Speak with Lyra &bull; 6 m</span>
+        </span>
+      </button>
+    </aside>
+
+    <!-- Top-right: Compact slate/gold icon bar -->
     <nav id="hud-bar" class="hud-bar" aria-label="Game controls">
-      <button id="btn-replay" class="hud-btn" type="button" title="Replay reveal (Space)" aria-label="Replay reveal">
+      <button id="btn-party" class="hud-btn" type="button" title="Characters & OpenGame Library (C)" aria-label="Characters">
         <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-4.9 6H5.08A7 7 0 1 0 12 5z" />
+          <path d="M12 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm0 2c-4 0-7 2-7 4.5V20h14v-1.5c0-2.5-3-4.5-7-4.5z" />
+        </svg>
+      </button>
+      <button id="btn-quests" class="hud-btn" type="button" title="Quest Log (J)" aria-label="Quest Log">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 2h12a2 2 0 0 1 2 2v16l-3-2-2 2-3-2-3 2-2-2-3 2V4a2 2 0 0 1 2-2zm2 5v2h8V7H8zm0 4v2h8v-2H8zm0 4v2h5v-2H8z" />
+        </svg>
+      </button>
+      <button id="btn-map" class="hud-btn" type="button" title="World Map (Tab)" aria-label="World Map">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M15 5.1 9 3 3 5.02v14.8l6-2.1 6 2.1 6-2.02V3l-6 2.1zM10 5.47l4 1.4v11.66l-4-1.4V5.47zm-5 1.1 3-1.05v11.66l-3 1.05V6.57zm14 10.86-3 1.05V6.82l3-1.05v11.66z" />
         </svg>
       </button>
       <button id="btn-sound" class="hud-btn" type="button" title="Toggle sound (M)" aria-label="Toggle sound" aria-pressed="false">
@@ -41,19 +76,72 @@
       <button id="btn-quality" class="hud-btn hud-pill" type="button" title="Switch graphics quality" aria-label="Switch graphics quality">
         <span id="quality-label">Lite</span>
       </button>
-      <button id="btn-touch-toggle" class="hud-btn" type="button" title="Toggle touch controls" aria-label="Toggle touch controls" aria-pressed="false">
+      <button id="btn-more" class="hud-btn" type="button" title="More options" aria-label="More options" aria-expanded="false">
         <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M9 11.24V7.5a2.5 2.5 0 0 1 5 0v3.74c1.21-.81 2-2.18 2-3.74a4.5 4.5 0 0 0-9 0c0 1.56.79 2.93 2 3.74zm9.84 4.63-4.54-2.26a1.1 1.1 0 0 0-.52-.11H13v-6a1.5 1.5 0 0 0-3 0v10.74l-3.43-.72c-.34-.07-.7.04-.94.28L4.8 18.6l4.94 4.94c.3.3.7.46 1.13.46h6.41a1.9 1.9 0 0 0 1.88-1.64l.7-4.54a1.5 1.5 0 0 0-1.02-1.95z" />
-        </svg>
-      </button>
-      <button id="btn-fullscreen" class="hud-btn" type="button" title="Fullscreen" aria-label="Toggle fullscreen">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z" />
+          <path d="M12 8a2 2 0 1 0-2-2 2 2 0 0 0 2 2zm0 2a2 2 0 1 0 2 2 2 2 0 0 0-2-2zm0 6a2 2 0 1 0 2 2 2 2 0 0 0-2-2z" />
         </svg>
       </button>
     </nav>
 
-    <!-- Touch look / pinch capture surface (behind HUD and thumbstick) -->
+    <!-- More Options Popover -->
+    <div id="more-menu" class="more-menu" hidden>
+      <button id="btn-replay" class="more-item" type="button">Replay Reveal (Space)</button>
+      <button id="btn-touch-toggle" class="more-item" type="button" aria-pressed="false">Touch Controls</button>
+      <button id="btn-fullscreen" class="more-item" type="button">Fullscreen</button>
+      <button id="btn-reset-story" class="more-item more-warn" type="button">Reset Story</button>
+    </div>
+
+    <!-- Right-side Party Quick-Swap Strip -->
+    <aside id="party-strip" class="party-strip" aria-label="Party quick swap"></aside>
+
+    <!-- Toast banner -->
+    <div id="toast-banner" class="toast-banner" role="status" aria-live="polite" hidden>
+      <span class="toast-diamond" aria-hidden="true"></span>
+      <span class="toast-copy">
+        <strong id="toast-title"></strong>
+        <span id="toast-sub"></span>
+      </span>
+    </div>
+
+    <!-- Active Hero Compact HP Bar (bottom-center, hidden during dialogue) -->
+    <div id="hero-bar" class="hero-bar" aria-live="polite">
+      <div class="hero-bar-top">
+        <span id="hero-bar-name" class="hero-bar-name">Aoi</span>
+        <span id="hero-bar-lv" class="hero-bar-lv">Lv. 40</span>
+        <span id="hero-bar-hp-text" class="hero-bar-hp-text">11,240 / 11,240</span>
+      </div>
+      <div class="hero-bar-track">
+        <div id="hero-bar-fill" class="hero-bar-fill"></div>
+      </div>
+    </div>
+
+    <!-- Contextual Interact button (visible on both desktop & mobile when near objective) -->
+    <button id="btn-interact" class="interact-btn" type="button" hidden>
+      <span class="interact-icon" aria-hidden="true">✦</span>
+      <span class="interact-copy">
+        <strong id="interact-verb">TALK</strong>
+        <span id="interact-label">Lyra</span>
+      </span>
+      <kbd class="interact-key" aria-hidden="true">F</kbd>
+    </button>
+
+    <!-- Dialogue Box -->
+    <section id="dialogue-box" class="dialogue-box" aria-label="Dialogue" hidden>
+      <div class="dlg-inner">
+        <div class="dlg-head">
+          <span id="dlg-speaker" class="dlg-speaker">Lyra</span>
+          <span id="dlg-role" class="dlg-role">Meadow Archivist</span>
+          <button id="btn-dlg-skip" class="dlg-skip" type="button">Skip</button>
+        </div>
+        <p id="dlg-text" class="dlg-text"></p>
+        <div class="dlg-foot">
+          <span id="dlg-progress" class="dlg-progress">1 / 3</span>
+          <button id="btn-dlg-next" class="dlg-next" type="button">Tap to continue &#9662;</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Touch controls layer -->
     <div id="touch-layer" class="touch-layer" aria-hidden="true">
       <div id="joystick-zone" class="joystick-zone">
         <div id="joystick-base" class="joystick-base">
@@ -62,11 +150,11 @@
       </div>
 
       <div id="touch-actions" class="touch-actions">
-        <button id="btn-up" class="pad-btn" type="button" aria-label="Rise higher">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.41 15.41 12 10.83l4.59 4.58L18 14l-6-6-6 6z" /></svg>
+        <button id="btn-up" class="pad-btn" type="button" aria-label="Zoom out">
+          <span class="pad-sym">−</span>
         </button>
-        <button id="btn-down" class="pad-btn" type="button" aria-label="Lower down">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z" /></svg>
+        <button id="btn-down" class="pad-btn" type="button" aria-label="Zoom in">
+          <span class="pad-sym">+</span>
         </button>
         <button id="btn-run" class="pad-btn pad-run" type="button" aria-label="Toggle sprint" aria-pressed="false">
           <span>RUN</span>
@@ -76,8 +164,94 @@
 
     <!-- Subtle first-visit gesture hint -->
     <p id="gesture-hint" class="gesture-hint" aria-live="polite">
-      Left stick to move &bull; Drag to orbit &bull; Pinch to zoom
+      Left stick to move &bull; Drag to orbit &bull; Tap map to teleport
     </p>
+
+    <!-- MODAL 1: World Map (Genshin-style painted parchment map) -->
+    <div id="modal-map" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="World Map" hidden>
+      <div class="modal-card modal-map-card">
+        <header class="modal-head">
+          <div>
+            <p class="modal-eyebrow">REGION MAP</p>
+            <h2 class="modal-title">Dawn Meadow</h2>
+          </div>
+          <div class="modal-head-right">
+            <span id="map-stats" class="stat-badge">Exploration 20% &bull; Wisps 0/6</span>
+            <button id="btn-close-map" class="close-btn" type="button" aria-label="Close Map">✕</button>
+          </div>
+        </header>
+        <div class="map-layout">
+          <div class="map-canvas-frame">
+            <canvas id="world-map-canvas" width="512" height="512"></canvas>
+            <div class="compass-rose" aria-hidden="true">N</div>
+          </div>
+          <div class="map-side">
+            <h3 id="map-sel-name" class="map-sel-name">Awakening Clearing</h3>
+            <p id="map-sel-sub" class="map-sel-sub">Starting Waystone</p>
+            <p id="map-sel-dist" class="map-sel-dist">Current Location</p>
+            <button id="btn-teleport" class="gold-btn" type="button">Teleport</button>
+            <div class="map-legend">
+              <span><i class="leg-pin"></i> Waypoint</span>
+              <span><i class="leg-gold"></i> Main Quest</span>
+              <span><i class="leg-purple"></i> Echo Stone</span>
+              <span><i class="leg-wisp"></i> Spirit Wisp</span>
+            </div>
+            <div id="map-waypoints-list" class="wp-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 2: Characters / Party + Live OpenGame GCD Browser -->
+    <div id="modal-party" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Characters" hidden>
+      <div class="modal-card modal-wide-card">
+        <header class="modal-head">
+          <div>
+            <p class="modal-eyebrow">PARTY &amp; CHARACTERS</p>
+            <h2 class="modal-title">Dawn Roster</h2>
+          </div>
+          <button id="btn-close-party" class="close-btn" type="button" aria-label="Close Characters">✕</button>
+        </header>
+        <div class="tabs-row">
+          <button id="tab-party" class="tab-btn active" type="button">My Party (4)</button>
+          <button id="tab-opengame" class="tab-btn" type="button">OpenGame Library</button>
+        </div>
+        <div id="panel-party" class="modal-body">
+          <div id="party-grid" class="party-grid"></div>
+        </div>
+        <div id="panel-opengame" class="modal-body" hidden>
+          <div class="og-banner">
+            <p>
+              Streams rigged anime characters live from
+              <strong>characters.opengame.io</strong> (not stored in the repo). First load downloads ~12–22 MB.
+            </p>
+            <div class="og-actions">
+              <button id="btn-og-reset" class="slate-btn" type="button">Use Built-in Pilot</button>
+              <button id="btn-og-reload" class="gold-btn-sm" type="button">Refresh</button>
+            </div>
+          </div>
+          <p id="og-status" class="og-status" hidden></p>
+          <div id="og-grid" class="og-grid"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 3: Quest Log -->
+    <div id="modal-quests" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Quest Log" hidden>
+      <div class="modal-card modal-wide-card">
+        <header class="modal-head">
+          <div>
+            <p class="modal-eyebrow">CHRONICLES OF DAWN MEADOW</p>
+            <h2 class="modal-title">Quest Log</h2>
+          </div>
+          <div class="modal-head-right">
+            <span id="ql-stats" class="stat-badge">0% Complete</span>
+            <button id="btn-close-quests" class="close-btn" type="button" aria-label="Close Quest Log">✕</button>
+          </div>
+        </header>
+        <div id="quest-log-list" class="modal-body quest-log-list"></div>
+      </div>
+    </div>
 
     <!-- Atmospheric morning sky loading overlay -->
     <div id="loading-screen" class="loading-screen" role="status" aria-live="polite">
@@ -86,7 +260,7 @@
           <img src="./icons/icon-192.png" alt="" />
         </div>
         <h1 class="loading-title">Anime Meadow</h1>
-        <p id="loading-status" class="loading-status">Preparing the clearing&hellip;</p>
+        <p id="loading-status" class="loading-status">Preparing Dawn Meadow&hellip;</p>
         <div class="loading-track">
           <div id="loading-fill" class="loading-fill"></div>
         </div>

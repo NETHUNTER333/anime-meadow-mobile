@@ -1,5 +1,6 @@
 import { DoubleSide, InstancedBufferAttribute, InstancedMesh, MathUtils, NoBlending, BufferAttribute, BufferGeometry, ShaderMaterial } from "three";
 import { scene } from "clay";
+import { settings } from "../settings";
 import { AIR, LAMPS, air } from "./air";
 import { soilAt } from "./bushes";
 import edges from "./edges.json";
@@ -168,3 +169,9 @@ void main() {
 small.name = "Flowers on the hills";
 small.frustumCulled = false;
 scene.add(small);
+
+export function updateMeadow(): void {
+    const density = settings.profile.density;
+    hills.count = Math.round(HILLS * density);
+    small.count = Math.round((heads.length / 4) * Math.min(1, density + 0.15));
+}

@@ -9,8 +9,14 @@ import { dress, toon, toonFace } from "./toon";
 
 function sheet(t: Texture): Texture { t.colorSpace = SRGBColorSpace; t.anisotropy = 4; return t; }
 
-/** Paints a freshly loaded model of her, which must still stand as it was built. Returns her face, to be updated once a frame, her meshes, `shine`, which gives all of her a light of her own, and `gear`, the paint of her belt and pistol. */
-export function paintPilot(model: Object3D): { face: Face; meshes: Mesh[]; shine: (light: Color) => void; gear: ShaderMaterial } {
+/** Paints a freshly loaded model of her, which must still stand as it was built. Returns her face, to be updated once a frame, her meshes, `shine`, which gives all of her a light of her own, `setPalette` for elemental hero swaps, and `gear`, the paint of her belt and pistol. */
+export function paintPilot(model: Object3D): {
+    face: Face;
+    meshes: Mesh[];
+    shine: (light: Color) => void;
+    setPalette: (coat: [number, number, number], hair: [number, number, number], aura: [number, number, number]) => void;
+    gear: ShaderMaterial;
+} {
     const head = model.getObjectByName("Head"), found: Mesh[] = [];
     if (head === undefined || head === null) { throw new Error("she has no head"); }
     const face = new Face(head, model), skin = toonFace(face);
@@ -23,5 +29,13 @@ export function paintPilot(model: Object3D): { face: Face; meshes: Mesh[]; shine
         if (m.name === "Face") { dress(m, skin); } else { dress(m, m.name === "Torso" ? torso : m.name === "Legs" || m.name === "Pistol" ? legs : m.name === "Coat" ? coat : hair); }
     }
     const shine = (light: Color): void => { skin.uniforms.uAura.value.copy(light); for (const m of [torso, legs, coat, hair]) { m.uniforms.uAura.value.copy(light); } };
-    return { face, meshes: found, shine, gear: legs };
+    const setPalette = (coatTint: [number, number, number], hairTint: [number, number, number], aura: [number, number, number]): void => {
+        for (const m of [torso, legs, coat, hair]) {
+            m.uniforms.uCoatTint.value.setRGB(coatTint[0], coatTint[1], coatTint[2]);
+            m.uniforms.uHairTint.value.setRGB(hairTint[0], hairTint[1], hairTint[2]);
+            m.uniforms.uAura.value.setRGB(aura[0], aura[1], aura[2]);
+        }
+        skin.uniforms.uAura.value.setRGB(aura[0] * 0.4, aura[1] * 0.4, aura[2] * 0.4);
+    };
+    return { face, meshes: found, shine, setPalette, gear: legs };
 }

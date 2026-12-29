@@ -1,8 +1,8 @@
 /**
- * Graphics quality presets:
- * - `lite`: best for most Android phones (direct rendering, half foliage/grass, 1024 shadows, DPR <= 1.25).
- * - `balanced`: great for modern phones & tablets (atmospheric haze, bloom, 10-step shafts, 75% grass/leaves, 1536 shadows, DPR <= 1.5).
- * - `rich`: full desktop fidelity (1.5x supersampling, 22-step shafts, full grass/leaves, 2048 shadows, DPR <= 2).
+ * Mobile-first graphics quality presets tuned for 30–60 FPS on Android while preserving the anime look:
+ * - `lite`: fastest rendering (direct pass, 36% density, 512 shadows updated every 3rd frame, DPR <= 1.0).
+ * - `balanced`: clouds + bloom + 6-step god rays, 56% density, 1024 shadows every 2nd frame, DPR <= 1.15.
+ * - `rich`: full atmospheric fidelity (mobile avoids 1.5x supersampling; desktop keeps full 1.5x + 2048 shadows).
  */
 export type QualityPreset = "lite" | "balanced" | "rich";
 
@@ -15,46 +15,9 @@ export interface QualityProfile {
     density: number;
     shadowSize: number;
     shadowSpan: number;
+    shadowInterval: number;
     shaftSteps: number;
 }
-
-export const QUALITY_PROFILES: Record<QualityPreset, QualityProfile> = {
-    lite: {
-        label: "Lite",
-        rich: false,
-        post: false,
-        dpr: 1.25,
-        fine: 1,
-        density: 0.45,
-        shadowSize: 1024,
-        shadowSpan: 30,
-        shaftSteps: 0,
-    },
-    balanced: {
-        label: "Balanced",
-        rich: true,
-        post: true,
-        dpr: 1.5,
-        fine: 1,
-        density: 0.72,
-        shadowSize: 1536,
-        shadowSpan: 36,
-        shaftSteps: 10,
-    },
-    rich: {
-        label: "Rich",
-        rich: true,
-        post: true,
-        dpr: 2,
-        fine: 1.5,
-        density: 1,
-        shadowSize: 2048,
-        shadowSpan: 40,
-        shaftSteps: 22,
-    },
-};
-
-const STORAGE_KEY = "anime-meadow-quality";
 
 export function isMobileDevice(): boolean {
     if (typeof window === "undefined") return false;
@@ -64,6 +27,49 @@ export function isMobileDevice(): boolean {
     return ua || (coarse && touch) || Math.min(window.innerWidth, window.innerHeight) <= 640;
 }
 
+const MOBILE = isMobileDevice();
+
+export const QUALITY_PROFILES: Record<QualityPreset, QualityProfile> = {
+    lite: {
+        label: "Lite",
+        rich: false,
+        post: false,
+        dpr: MOBILE ? 1.0 : 1.15,
+        fine: 1,
+        density: 0.36,
+        shadowSize: 512,
+        shadowSpan: 24,
+        shadowInterval: 3,
+        shaftSteps: 0,
+    },
+    balanced: {
+        label: "Balanced",
+        rich: true,
+        post: true,
+        dpr: MOBILE ? 1.1 : 1.5,
+        fine: 1,
+        density: 0.56,
+        shadowSize: 1024,
+        shadowSpan: 28,
+        shadowInterval: 2,
+        shaftSteps: 6,
+    },
+    rich: {
+        label: "Rich",
+        rich: true,
+        post: true,
+        dpr: MOBILE ? 1.25 : 2,
+        fine: MOBILE ? 1 : 1.5,
+        density: MOBILE ? 0.78 : 1,
+        shadowSize: MOBILE ? 1024 : 2048,
+        shadowSpan: MOBILE ? 32 : 40,
+        shadowInterval: MOBILE ? 2 : 1,
+        shaftSteps: MOBILE ? 8 : 22,
+    },
+};
+
+const STORAGE_KEY = "anime-meadow-quality";
+
 function detectDefaultQuality(): QualityPreset {
     if (typeof window === "undefined") return "balanced";
     try {
@@ -72,7 +78,7 @@ function detectDefaultQuality(): QualityPreset {
     } catch {
         // Ignore storage errors in private mode / webviews
     }
-    if (!isMobileDevice()) return "rich";
+    if (!MOBILE) return "rich";
     const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 4;
     const cores = navigator.hardwareConcurrency ?? 4;
     if (mem >= 6 && cores >= 8) return "balanced";

@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, InstancedBufferAttribute, InstancedMesh, NoBlending, ShaderMaterial, Vector3 } from "three";
 import { scene } from "clay";
-import { settings } from "../settings";
+import { isMobileDevice, settings } from "../settings";
 import { AIR, LAMPS, air, hex } from "./air";
 import { COVER, LAND, cover } from "./land";
 import { NOISE, WAKE, wave } from "./wave";
@@ -157,10 +157,11 @@ function patch(name: string, blade: BufferGeometry, count: number, span: number,
     return mesh;
 }
 
-const NEAR = 11000;
-const FAR = 9000;
-const near = patch("Grass near", tuft(7, 3, 0.17), NEAR, 34, 0, 19, 0.021, 0.62);
-const far = patch("Grass far", tuft(6, 1, 0.42), FAR, 96, 13, 54, 0.060, 0.66);
+const MOBILE = isMobileDevice();
+const NEAR = MOBILE ? 7000 : 11000;
+const FAR = MOBILE ? 5500 : 9000;
+const near = patch("Grass near", tuft(MOBILE ? 5 : 7, MOBILE ? 1 : 3, MOBILE ? 0.21 : 0.17), NEAR, 34, 0, 19, MOBILE ? 0.029 : 0.021, 0.62);
+const far = patch("Grass far", tuft(MOBILE ? 4 : 6, 1, MOBILE ? 0.48 : 0.42), FAR, 96, 13, 54, MOBILE ? 0.072 : 0.060, 0.66);
 
 const ahead = new Vector3();
 

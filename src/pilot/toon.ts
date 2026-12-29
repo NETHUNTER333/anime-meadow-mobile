@@ -21,12 +21,24 @@ export function tone(kind: number, open = 0.5): number { return (kind + Math.max
 type Light = {
     /** Light the whole of her gives off, such as from a shield. */
     uAura: { value: Color };
+    uCoatTint: { value: Color };
+    uHairTint: { value: Color };
     uKey: typeof light.uKey; uKeyTint: typeof light.uKeyTint; uAir: typeof light.uAir; uDusk: typeof light.uDusk;
 };
 export type Paint = Light & { uMap: { value: Texture }; uSide: typeof SIDE; uAhead: typeof AHEAD };
 export type FacePaint = Light & Features;
 
-function lit(): Light { return { uAura: { value: new Color(0, 0, 0) }, uKey: light.uKey, uKeyTint: light.uKeyTint, uAir: light.uAir, uDusk: light.uDusk }; }
+function lit(): Light {
+    return {
+        uAura: { value: new Color(0, 0, 0) },
+        uCoatTint: { value: new Color(1, 1, 1) },
+        uHairTint: { value: new Color(1, 1, 1) },
+        uKey: light.uKey,
+        uKeyTint: light.uKeyTint,
+        uAir: light.uAir,
+        uDusk: light.uDusk,
+    };
+}
 
 /** `bend` is GLSL that may still move `at`. */
 const vertex = (head: string, bend: string): string => `
@@ -128,6 +140,8 @@ function fragment(paint: string): string {
 #include <shadowmap_pars_fragment>
 #include <shadowmask_pars_fragment>
 uniform vec3 uAura;
+uniform vec3 uCoatTint;
+uniform vec3 uHairTint;
 uniform vec3 uKey;
 uniform vec3 uKeyTint;
 uniform vec3 uAir;
@@ -146,6 +160,8 @@ void main() {
     float drawn;
     gBright = 0.0;
     vec3 paint = decorate(vPaint.rgb, kind, drawn), n = normalize(vN), v = normalize(cameraPosition - vWorld);
+    paint *= mix(vec3(1.0), uCoatTint, cloth);
+    paint *= mix(vec3(1.0), uHairTint, hair);
     // One tone of shade. The world's shadows join it instead of darkening it twice.
     float turned = dot(n, uKey) * 0.5 + 0.5 + (open - 0.5) * mix(0.9, 0.45, cloth);
     // Where things lie close together the model is painted less open (\`models/shade.ts\`): that shade stays, whichever way the light falls.

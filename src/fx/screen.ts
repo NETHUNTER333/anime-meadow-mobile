@@ -61,10 +61,16 @@ composer.addPass(new ShaderPass(lens));
 composer.addPass(new OutputPass());
 const reducePass = new ShaderPass(reduce);
 composer.addPass(reducePass);
-let width = 0, height = 0, activeFine = 0, activeDpr = 0;
+let width = 0, height = 0, activeFine = 0, activeDpr = 0, frameIdx = 0;
 
 export function drawScreen(camera: PerspectiveCamera, day: number, dt: number): void {
     const profile = settings.profile;
+    frameIdx += 1;
+    // Throttle shadow map rebuilds on mobile GPUs while keeping animated shadows crisp during the reveal wave.
+    renderer.shadowMap.autoUpdate = false;
+    if (day < 0.99 || frameIdx % profile.shadowInterval === 1 || frameIdx <= 4) {
+        renderer.shadowMap.needsUpdate = true;
+    }
     const dpr = Math.min(profile.dpr, window.devicePixelRatio || 1);
     const w = window.innerWidth;
     const h = window.innerHeight;

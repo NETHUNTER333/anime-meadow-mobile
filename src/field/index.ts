@@ -8,6 +8,7 @@ import { updateDrift } from "./drift";
 import { updateFalls } from "./falls";
 import { updateFlowers } from "./flowers";
 import { updateGrass } from "./grass";
+import { updateMeadow } from "./meadow";
 import { updateRocks } from "./rocks";
 import { updateSky } from "./sky";
 import { updateTrees } from "./trees";
@@ -23,6 +24,7 @@ export function updateField(camera: PerspectiveCamera, walker: Vector3, dt: numb
     countFrames();
     camera.getWorldDirection(look);
     updateGrass(camera.position, look, walker, dt);
+    updateMeadow();
     updateTrees();
     updateBushes();
     updateRocks();
