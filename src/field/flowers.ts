@@ -258,7 +258,8 @@ ${close ? `
     }
     // The whole flower takes the shade at its foot, as the grass does.
     transformedNormal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-    mvPosition = viewMatrix * vec4(base + vec3(0.0, 0.06, 0.0), 1.0);
+    vec4 worldPosition = vec4(base + vec3(0.0, 0.06, 0.0), 1.0);
+    mvPosition = viewMatrix * worldPosition;
     #include <shadowmap_vertex>
     vMagic = lamplight(mvPosition.xyz, transformedNormal);
     vMagic += vec3(1.25, 1.10, 0.45) * exp(-age * 2.4) * step(uWave, 60.0);

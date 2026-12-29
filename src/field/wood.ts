@@ -111,6 +111,7 @@ export class Wood {
         mesh.frustumCulled = false;
         mesh.castShadow = true;
         mesh.receiveShadow = true;
+        mesh.customDepthMaterial = depthBark;
         scene.add(mesh);
         return mesh;
     }
@@ -147,8 +148,9 @@ void main() {
     p *= vec3(mix(0.45, 1.0, rise), rise, mix(0.45, 1.0, rise));
     p.xz += leaning(windAt(aFoot.xz), max(0.0, p.y), aFoot.xz);
     vWorld = vec3(aFoot.x, aFoot.y * smoothstep(0.0, 1.5, woke), aFoot.z) + p;
+    vec4 worldPosition = vec4(vWorld, 1.0);
     transformedNormal = normalize((viewMatrix * vec4(normal, 0.0)).xyz);
-    mvPosition = viewMatrix * vec4(vWorld, 1.0);
+    mvPosition = viewMatrix * worldPosition;
     vMagic = lamplight(mvPosition.xyz, transformedNormal);
     gl_Position = projectionMatrix * mvPosition;
     #include <shadowmap_vertex>
@@ -196,6 +198,29 @@ void main() {
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
 }`,
+});
+
+const depthBark = new ShaderMaterial({
+    uniforms: { uTime: breeze.uTime, uWave: wave.uWave, uFrom: wave.uFrom },
+    side: FrontSide,
+    vertexShader: `
+attribute vec4 aFoot;
+attribute vec4 aStem;
+uniform float uTime;
+${NOISE}
+${WAKE}
+${SWAY}
+void main() {
+    float woke = wakeAge(aFoot.xz), front = woke / 0.95 * 1.25 - aStem.w;
+    if (woke <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    float thick = smoothstep(0.0, 0.34, front), rise = mix(0.62, 1.0, smoothstep(0.0, 0.8, woke));
+    vec3 p = position - aStem.xyz * (1.0 - thick);
+    p *= vec3(mix(0.45, 1.0, rise), rise, mix(0.45, 1.0, rise));
+    p.xz += leaning(windAt(aFoot.xz), max(0.0, p.y), aFoot.xz);
+    vec3 world = vec3(aFoot.x, aFoot.y * smoothstep(0.0, 1.5, woke), aFoot.z) + p;
+    gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
+}`,
+    fragmentShader: `void main() { gl_FragColor = vec4(1.0); }`,
 });
 
 /** Trees and bushes add to this as they are planted; `index.ts` builds it once they are done. */

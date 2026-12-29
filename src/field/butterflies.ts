@@ -165,7 +165,8 @@ void main() {
     if (aPart.x > 0.5) { float seen = sun * sign(eye); vLit = 0.78 + 0.22 * clamp(seen * 1.6, -0.6, 1.0); vThrough = clamp(-seen, 0.0, 1.0); } else { vLit = 0.6 + 0.4 * clamp(sun, -1.0, 1.0); }
     vNew = exp(-born * 2.6) * step(uWave, 60.0); vPulse = 0.75 + 0.25 * sin(uTime * 2.1 + s);
     transformedNormal = normalize((viewMatrix * vec4(uSun, 0.0)).xyz);
-    mvPosition = viewMatrix * vec4(at, 1.0);
+    vec4 worldPosition = vec4(at, 1.0);
+    mvPosition = viewMatrix * worldPosition;
     #include <shadowmap_vertex>
     vWorld = p;
     gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);

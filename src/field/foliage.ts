@@ -65,7 +65,7 @@ const paint = new ShaderMaterial({
         uTime: breeze.uTime, uWalker: breeze.uWalker, uWave: wave.uWave, uFrom: wave.uFrom, uSun: air.uSun, uSunTint: air.uSunTint, uShade: air.uShade, uHaze: air.uHaze,
         uLeaves: { value: leaves }, uFuller: fuller,
     },
-    lights: true, side: DoubleSide, blending: NoBlending, alphaToCoverage: true,
+    lights: true, side: DoubleSide, blending: NoBlending, alphaToCoverage: false,
     vertexShader: `
 #include <common>
 #include <lights_pars_begin>
@@ -138,7 +138,8 @@ void main() {
     mvPosition = viewMatrix * vec4(p, 1.0);
     vMagic = lamplight(mvPosition.xyz, normalize((viewMatrix * vec4(n, 0.0)).xyz));
     gl_Position = projectionMatrix * mvPosition;
-    mvPosition = viewMatrix * vec4(anchor, 1.0);
+    vec4 worldPosition = vec4(anchor, 1.0);
+    mvPosition = viewMatrix * worldPosition;
     #include <shadowmap_vertex>
 }`,
     fragmentShader: `
@@ -157,7 +158,7 @@ varying vec4 vLight;
 void main() {
     vec4 t = texture2D(uLeaves, vUv);
     float a = clamp((t.a - 0.45) / max(fwidth(t.a), 0.001) + 0.5, 0.0, 1.0);
-    if (a < 0.2) discard;
+    if (a < 0.5) discard;
     if (vLight.z < 0.0) {
         // Drawing the shadow map. Holes line up with the sun, so flecks of light find their way through the whole crown.
         vec2 q = vWorld.xz - uSun.xz / uSun.y * vWorld.y;
@@ -178,9 +179,71 @@ void main() {
     float glow = pow(max(0.0, dot(normalize(vWorld - cameraPosition), uSun)), 3.0);
     c += vPaint * vec3(1.9, 1.5, 0.5) * glow * (0.10 + 0.90 * vLight.y * vLight.y) * (0.5 + t.r) * shadow * 0.7;
     c += vPaint * vMagic * 1.4 + (vPaint * 4.5 + vec3(0.42, 0.46, 0.08)) * vLight.w * (0.15 + 1.1 * t.r);
-    gl_FragColor = vec4(inHaze(c, vWorld), a);
+    gl_FragColor = vec4(inHaze(c, vWorld), 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
+}`,
+});
+
+const depthPaint = new ShaderMaterial({
+    uniforms: {
+        uTime: breeze.uTime, uWave: wave.uWave, uFrom: wave.uFrom, uSun: air.uSun,
+        uLeaves: { value: leaves }, uFuller: fuller,
+    },
+    side: DoubleSide,
+    vertexShader: `
+attribute vec4 aFoot;
+attribute vec4 aMass;
+attribute vec4 aSpray;
+attribute vec4 aSkin;
+attribute vec4 aPaint;
+uniform float uTime;
+uniform float uFuller;
+${NOISE}
+${WAKE}
+${SWAY}
+varying vec2 vUv;
+varying vec3 vWorld;
+void main() {
+    vUv = vec2(0.0); vWorld = vec3(0.0);
+    vec4 gone = vec4(2.0, 2.0, 2.0, 1.0);
+    float seed = aPaint.w;
+    vec3 mass = aMass.xyz, spray = aSpray.xyz, n = aSkin.xyz;
+    float woke = wakeAge(aFoot.xz), age = woke - aMass.w, own = age - 0.05 - fract(seed * 7.31) * 0.24;
+    if (own <= 0.0 || seed > 0.40) { gl_Position = gone; return; }
+    vec3 foot = vec3(aFoot.x, aFoot.y * smoothstep(0.0, 1.5, woke), aFoot.z);
+    float swell = mix(smoothstep(0.0, 0.5, age), sprout(age * 1.15), 0.75), open = mix(1.0, sprout(own * 1.25), 0.85) * smoothstep(0.0, 0.12, own);
+    vec3 local = mass * mix(vec3(0.35, 0.62, 0.35), vec3(1.0), swell) + spray * swell;
+    vec2 wind = windAt(foot.xz + local.xz), toss = vec2(sin(uTime * 2.3 + seed * 41.0), cos(uTime * 1.9 + seed * 67.0));
+    vec3 p = foot + local;
+    p.xz += leaning(windAt(foot.xz), local.y, foot.xz);
+    p.xz += wind * 0.13 + toss * (0.012 + 0.035 * length(wind));
+    p.y -= dot(wind, n.xz) * 0.10 - toss.x * 0.012;
+    float size = aSpray.w * open * uFuller * 1.30;
+    vec3 look = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
+    vec3 from = normalize(n + (vec3(fract(seed * 13.7), fract(seed * 29.3), fract(seed * 53.9)) - 0.5) * 0.9), f = normalize(mix(from, look, 0.95) + look * 0.03);
+    vec3 side = normalize(cross(from, vec3(0.36, 0.48, 0.80) + 0.001)), rise = cross(from, side), v = cross(from, f); float c = dot(from, f), k = 1.0 / max(1.0 + c, 0.06);
+    side = side * c + cross(v, side) + v * dot(v, side) * k; rise = rise * c + cross(v, rise) + v * dot(v, rise) * k;
+    float turn = seed * 91.0 + toss.y * (0.05 + 0.16 * length(wind)), c0 = cos(turn), s0 = sin(turn);
+    vec3 out1 = (side * c0 + rise * s0) * position.x + (rise * c0 - side * s0) * position.y;
+    vec2 cell = vec2(floor(fract(seed * 17.3) * 2.0), floor(fract(seed * 31.7) * 2.0));
+    vUv = (cell + position.xy * 0.5 + 0.5) * 0.5;
+    p += out1 * size * 0.5;
+    vWorld = p;
+    gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+}`,
+    fragmentShader: `
+${NOISE}
+uniform sampler2D uLeaves;
+uniform vec3 uSun;
+varying vec2 vUv;
+varying vec3 vWorld;
+void main() {
+    vec4 t = texture2D(uLeaves, vUv);
+    if (t.a < 0.45) discard;
+    vec2 q = vWorld.xz - uSun.xz / uSun.y * vWorld.y;
+    if (noise2(q * 2.1 + 3.0) * 0.60 + noise2(q * 5.1) * 0.40 + (texture2D(uLeaves, q * 0.31).r - 0.5) * 1.1 > 0.655) discard;
+    gl_FragColor = vec4(1.0);
 }`,
 });
 
@@ -281,6 +344,9 @@ export class Foliage {
         mesh.frustumCulled = false;
         mesh.castShadow = casts;
         mesh.receiveShadow = true;
+        if (casts) {
+            mesh.customDepthMaterial = depthPaint;
+        }
         scene.add(mesh);
         this.mesh = mesh;
         this.count = total;

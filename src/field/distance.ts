@@ -298,7 +298,7 @@ order.forEach((t: Tree, i: number) => { spots.set([t.x, t.y, t.z, t.size], i * 4
 card.setAttribute("aSpot", new InstancedBufferAttribute(spots, 4));
 card.setAttribute("aWay", new InstancedBufferAttribute(ways, 4));
 const woods = new InstancedMesh(card, new ShaderMaterial({
-    uniforms, side: DoubleSide, alphaToCoverage: true,
+    uniforms, side: DoubleSide, alphaToCoverage: false,
     vertexShader: `
 attribute vec4 aSpot;
 attribute vec4 aWay;
@@ -338,9 +338,9 @@ void main() {
     d += (noise2(p * 17.0 + s) - 0.5) * 0.10;
     d = min(d, max(abs(p.x) - 0.035, p.y - 0.4));
     float a = clamp(0.5 - d / max(fwidth(d), 0.001), 0.0, 1.0);
-    if (a < 0.2) discard;
+    if (a < 0.5) discard;
     vec3 c = sunlit(mix(vec3(0.100, 0.320, 0.130), vec3(0.260, 0.540, 0.140), light), smoothstep(0.25, 0.75, light));
-    gl_FragColor = vec4(farAir(c, vWorld, vBorn), a);
+    gl_FragColor = vec4(farAir(c, vWorld, vBorn), 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
 }`,

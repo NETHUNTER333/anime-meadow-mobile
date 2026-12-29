@@ -333,6 +333,9 @@ async function boot(): Promise<void> {
     ]);
 
     ensureLightUniforms();
+    if (params.get("skip") === "1") {
+      revealMod.finish();
+    }
 
     // Wire HUD actions
     btnReplay.addEventListener("click", (e) => {

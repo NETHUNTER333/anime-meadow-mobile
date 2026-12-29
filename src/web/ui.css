@@ -83,6 +83,10 @@ body {
   fill: currentColor;
 }
 
+.hud-btn svg[hidden] {
+  display: none;
+}
+
 .hud-btn:hover {
   background: var(--glass-bg-active);
 }

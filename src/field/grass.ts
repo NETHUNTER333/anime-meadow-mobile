@@ -97,7 +97,8 @@ void main() {
     // The whole blade takes the shadow at its foot, which keeps the field in clean painted masses.
     vec3 up = vec3(0.0, 1.0, 0.0);
     transformedNormal = normalize((viewMatrix * vec4(up, 0.0)).xyz);
-    mvPosition = viewMatrix * vec4(base + vec3(0.0, 0.06, 0.0), 1.0);
+    vec4 worldPosition = vec4(base + vec3(0.0, 0.06, 0.0), 1.0);
+    mvPosition = viewMatrix * worldPosition;
     #include <shadowmap_vertex>
     vMagic = lamplight(mvPosition.xyz, transformedNormal);
     float wide = noise2(at * 0.55 + 4.0);

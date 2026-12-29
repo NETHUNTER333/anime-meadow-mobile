@@ -78,7 +78,9 @@ void main() {
     vec2 off = at - uWalker.xz, push = (at - aSpot.xz) / max(aForm.y, 0.01) * 0.75 + vec2(0.86, 0.34) * gust * 0.35 + vec2(sin(uTime * 2.3 + at.x * 1.3 + seed * 6.0), cos(uTime * 2.0 + at.y * 1.5 + seed * 5.0)) * 0.06;
     float close1 = length(off); push += off / max(close1, 0.05) * smoothstep(0.7, 0.10, close1) * smoothstep(0.7, 0.2, uWalker.y);
     vec3 p = base + side * position.x * (0.10 * high + 0.004) * (1.0 - pow(t, 1.6)) + vec3(push.x, 0.0, push.y) * t * t * high + vec3(0.0, t * high * (1.0 - 0.22 * min(1.6, dot(push, push)) * t), 0.0);
-    transformedNormal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); mvPosition = viewMatrix * vec4(base + vec3(0.0, 0.05, 0.0), 1.0);
+    transformedNormal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+    vec4 worldPosition = vec4(base + vec3(0.0, 0.05, 0.0), 1.0);
+    mvPosition = viewMatrix * worldPosition;
     #include <shadowmap_vertex>
     vMagic = lamplight(mvPosition.xyz, transformedNormal);
     float tone = coverAt(at).y;

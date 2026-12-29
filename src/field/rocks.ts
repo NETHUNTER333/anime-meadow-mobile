@@ -154,8 +154,13 @@ varying vec3 vMagic;
 varying vec4 vFoot; // height above the ground, age, layer, height of the whole rock
 varying vec4 vLook; // worn, hollow, open, tone
 void main() {
-    vec3 foot = modelMatrix[3].xyz, rest = (modelMatrix * vec4(position, 1.0)).xyz;
-    mat3 m = mat3(modelMatrix); vec3 up1 = normalize(m * (normal / vec3(dot(m[0], m[0]), dot(m[1], m[1]), dot(m[2], m[2]))));
+#ifdef USE_INSTANCING
+    mat4 worldMat = modelMatrix * instanceMatrix;
+#else
+    mat4 worldMat = modelMatrix;
+#endif
+    vec3 foot = worldMat[3].xyz, rest = (worldMat * vec4(position, 1.0)).xyz;
+    mat3 m = mat3(worldMat); vec3 up1 = normalize(m * (normal / vec3(dot(m[0], m[0]), dot(m[1], m[1]), dot(m[2], m[2]))));
     float age = wakeAge(foot.xz) - 0.10 - aBase.y, high = aBase.x;
     vRest = rest; vUp = up1; vFoot = vec4(rest.y - landHeight(rest.xz), age, aLayer.x, high); vLook = vec4(aLook.xyz, aLayer.y); vMagic = vec3(0.0); vWorld = rest;
     vec4 mvPosition = vec4(0.0); vec3 transformedNormal = vec3(0.0, 1.0, 0.0);
@@ -166,8 +171,9 @@ void main() {
     p.y += p.x * rock1; p.x -= p.y * rock1;
     p.y -= (high + 0.35) * (1.0 - up);
     vWorld = vec3(foot.x, foot.y * smoothstep(0.0, 1.5, age + 0.10), foot.z) + p;
+    vec4 worldPosition = vec4(vWorld, 1.0);
     transformedNormal = normalize((viewMatrix * vec4(up1, 0.0)).xyz);
-    mvPosition = viewMatrix * vec4(vWorld, 1.0);
+    mvPosition = viewMatrix * worldPosition;
     vMagic = lamplight(mvPosition.xyz, transformedNormal);
     gl_Position = projectionMatrix * mvPosition;
     #include <shadowmap_vertex>
@@ -231,14 +237,14 @@ void main() {
     c = mix(c, green, moss);
 
     // Planes in warm light and in cool shade, with a short, brushed border between them.
-    float d = dot(n, uSun), cast = getShadowMask(), light = cast * smoothstep(0.08, 0.28, d + broad * 0.08 + fine * 0.06), up = n.y * 0.5 + 0.5;
+    float d = dot(n, uSun), castMask = getShadowMask(), light = castMask * smoothstep(0.08, 0.28, d + broad * 0.08 + fine * 0.06), up = n.y * 0.5 + 0.5;
     vec3 lit = sunlit(c, 1.0) * mix(0.62, 1.10, smoothstep(0.08, 0.92, d + broad * 0.06)) * mix(0.70, 1.0, open);
     // Shade is the cool teal of the shade under the trees, never darker than that: a rock must not be a hole in the picture.
     vec3 shade = sunlit(c, 0.0) * vec3(1.42, 1.26, 1.06) * mix(0.92, 1.62, up * up) * mix(0.66, 1.06, open);
     // The ground throws some of its warmth back up, and the sky a pale line along worn edges.
     shade += c * vec3(0.100, 0.080, 0.030) * (1.0 - up) * (1.0 - smoothstep(0.0, 1.0, vFoot.x)) * open + c * vec3(0.07, 0.10, 0.12) * rubbed * 1.8 * up;
     // Round a small stone the bright ground lies on all sides, so its shaded side is never far from the light one. In the shade of something else it is as dark as the rest.
-    shade = mix(shade, shade * mix(0.80, 1.20, cast) + c * vec3(0.200, 0.165, 0.095) * (0.4 + 0.6 * soil) * cast, smoothstep(0.40, 0.10, vFoot.w));
+    shade = mix(shade, shade * mix(0.80, 1.20, castMask) + c * vec3(0.200, 0.165, 0.095) * (0.4 + 0.6 * soil) * castMask, smoothstep(0.40, 0.10, vFoot.w));
     // Darker where it meets the ground, softly.
     c = mix(shade, lit, light) * mix(0.62, 1.0, smoothstep(-0.02, 0.24, foot + broad * 0.08)) + c * vMagic;
     c += vec3(0.85, 0.88, 0.32) * exp(-max(0.0, vFoot.y) * 3.6) * 0.75;
@@ -263,7 +269,12 @@ ${WAKE}
 ${LAND}
 varying float vDark;
 void main() {
-    vec2 foot = modelMatrix[3].xz, at = (modelMatrix * vec4(position, 1.0)).xz; float age = wakeAge(foot) - 0.10 - aBase.y;
+#ifdef USE_INSTANCING
+    mat4 worldMat = modelMatrix * instanceMatrix;
+#else
+    mat4 worldMat = modelMatrix;
+#endif
+    vec2 foot = worldMat[3].xz, at = (worldMat * vec4(position, 1.0)).xz; float age = wakeAge(foot) - 0.10 - aBase.y;
     // A little farther out on the side away from the sun.
     at += vec2(0.845, -0.535) * (1.0 - aSoft) * 0.10 * min(1.0, aBase.x);
     // A few millimetres over the ground, which itself lies 0.012 low: whatever of a rock is lower than this is darkened too. On the hills the ground is made of large triangles, so there it needs more.

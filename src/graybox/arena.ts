@@ -25,6 +25,7 @@ const surface = new ShaderMaterial({
     lights: true,
     vertexColors: true,
     vertexShader: `
+#include <common>
 #include <shadowmap_pars_vertex>
 varying vec2 vUv;
 varying vec3 vWorld;
@@ -34,9 +35,10 @@ varying vec3 vTone;
 void main() {
     vUv = uv; vTone = color.rgb;
     vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
+    vec4 worldPosition = vec4(vWorld, 1.0);
     vFace = normalize((modelMatrix * vec4(normal, 0.0)).xyz);
     vec3 transformedNormal = normalize((viewMatrix * vec4(vFace, 0.0)).xyz);
-    vec4 mvPosition = viewMatrix * vec4(vWorld, 1.0);
+    vec4 mvPosition = viewMatrix * worldPosition;
     vView = mvPosition.xyz;
     gl_Position = projectionMatrix * mvPosition;
     #include <shadowmap_vertex>

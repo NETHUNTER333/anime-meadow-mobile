@@ -61,6 +61,7 @@ const paint = new ShaderMaterial({
     uniforms: { uWave: wave.uWave, uFrom: wave.uFrom, uSun: air.uSun, uSunTint: air.uSunTint, uShade: air.uShade, uHaze: air.uHaze, uCover: cover.uCover },
     lights: true, side: FrontSide,
     vertexShader: `
+#include <common>
 #include <shadowmap_pars_vertex>
 ${NOISE}
 ${WAKE}
@@ -73,8 +74,9 @@ void main() {
     vec3 up = normalize(vec3(landHeight(p - vec2(e, 0.0)) - landHeight(p + vec2(e, 0.0)), 2.0 * e, landHeight(p - vec2(0.0, e)) - landHeight(p + vec2(0.0, e))));
     // A hair below the graybox floor, so the two never fight while both are there.
     vWorld = vec3(p.x, landHeight(p) * grown - 0.012, p.y); vUp = up;
+    vec4 worldPosition = vec4(vWorld, 1.0);
     vec3 transformedNormal = normalize((viewMatrix * vec4(up, 0.0)).xyz);
-    vec4 mvPosition = viewMatrix * vec4(vWorld, 1.0);
+    vec4 mvPosition = viewMatrix * worldPosition;
     vView = mvPosition.xyz;
     gl_Position = projectionMatrix * mvPosition;
     #include <shadowmap_vertex>
