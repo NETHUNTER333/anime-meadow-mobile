@@ -23,6 +23,7 @@ float letGo(vec3 at, vec2 cell) { return wakeAge(at.xz) - at.y * 0.055 - hash1(c
 const surface = new ShaderMaterial({
     uniforms: { uWave: wave.uWave, uFrom: wave.uFrom, uTile: { value: tile }, uRelief: { value: relief } },
     lights: true,
+    vertexColors: true,
     vertexShader: `
 #include <shadowmap_pars_vertex>
 varying vec2 vUv;

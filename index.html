@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#5ea2d6" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Anime Meadow" />
+    <meta
+      name="description"
+      content="Explore a sunlit procedural anime meadow with touch controls on Android, mobile, and desktop."
+    />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+    <title>Anime Meadow</title>
+  </head>
+  <body>
+    <canvas id="scene-canvas" aria-label="Anime Meadow 3D scene"></canvas>
+
+    <!-- Minimal top-right action bar -->
+    <nav id="hud-bar" class="hud-bar" aria-label="Game controls">
+      <button id="btn-replay" class="hud-btn" type="button" title="Replay reveal (Space)" aria-label="Replay reveal">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-4.9 6H5.08A7 7 0 1 0 12 5z" />
+        </svg>
+      </button>
+      <button id="btn-sound" class="hud-btn" type="button" title="Toggle sound (M)" aria-label="Toggle sound" aria-pressed="false">
+        <svg id="icon-sound-on" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 10v4h4l5 4V6L7 10H3zm12.5 2a3.5 3.5 0 0 0-2-3.16v6.32A3.5 3.5 0 0 0 15.5 12zm-2-8.23v2.06a6.5 6.5 0 0 1 0 12.34v2.06A8.5 8.5 0 0 0 13.5 3.77z" />
+        </svg>
+        <svg id="icon-sound-off" viewBox="0 0 24 24" aria-hidden="true" hidden>
+          <path d="M3 10v4h4l5 4V6L7 10H3zm14.5 2 3-3-1.4-1.4-3 3-3-3L11.7 9l3 3-3 3 1.4 1.4 3-3 3 3 1.4-1.4-3-3z" />
+        </svg>
+      </button>
+      <button id="btn-quality" class="hud-btn hud-pill" type="button" title="Switch graphics quality" aria-label="Switch graphics quality">
+        <span id="quality-label">Lite</span>
+      </button>
+      <button id="btn-touch-toggle" class="hud-btn" type="button" title="Toggle touch controls" aria-label="Toggle touch controls" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M9 11.24V7.5a2.5 2.5 0 0 1 5 0v3.74c1.21-.81 2-2.18 2-3.74a4.5 4.5 0 0 0-9 0c0 1.56.79 2.93 2 3.74zm9.84 4.63-4.54-2.26a1.1 1.1 0 0 0-.52-.11H13v-6a1.5 1.5 0 0 0-3 0v10.74l-3.43-.72c-.34-.07-.7.04-.94.28L4.8 18.6l4.94 4.94c.3.3.7.46 1.13.46h6.41a1.9 1.9 0 0 0 1.88-1.64l.7-4.54a1.5 1.5 0 0 0-1.02-1.95z" />
+        </svg>
+      </button>
+      <button id="btn-fullscreen" class="hud-btn" type="button" title="Fullscreen" aria-label="Toggle fullscreen">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z" />
+        </svg>
+      </button>
+    </nav>
+
+    <!-- Touch look / pinch capture surface (behind HUD and thumbstick) -->
+    <div id="touch-layer" class="touch-layer" aria-hidden="true">
+      <div id="joystick-zone" class="joystick-zone">
+        <div id="joystick-base" class="joystick-base">
+          <div id="joystick-knob" class="joystick-knob"></div>
+        </div>
+      </div>
+
+      <div id="touch-actions" class="touch-actions">
+        <button id="btn-up" class="pad-btn" type="button" aria-label="Rise higher">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.41 15.41 12 10.83l4.59 4.58L18 14l-6-6-6 6z" /></svg>
+        </button>
+        <button id="btn-down" class="pad-btn" type="button" aria-label="Lower down">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z" /></svg>
+        </button>
+        <button id="btn-run" class="pad-btn pad-run" type="button" aria-label="Toggle sprint" aria-pressed="false">
+          <span>RUN</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Subtle first-visit gesture hint -->
+    <p id="gesture-hint" class="gesture-hint" aria-live="polite">
+      Left stick to walk &bull; Drag to look &bull; Pinch to glide
+    </p>
+
+    <!-- Atmospheric morning sky loading overlay -->
+    <div id="loading-screen" class="loading-screen" role="status" aria-live="polite">
+      <div class="loading-card">
+        <div class="loading-emblem" aria-hidden="true">
+          <img src="./icons/icon-192.png" alt="" />
+        </div>
+        <h1 class="loading-title">Anime Meadow</h1>
+        <p id="loading-status" class="loading-status">Preparing the clearing&hellip;</p>
+        <div class="loading-track">
+          <div id="loading-fill" class="loading-fill"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Error fallback -->
+    <div id="error-screen" class="loading-screen error-screen" hidden>
+      <div class="loading-card">
+        <h1 class="loading-title">Unable to start</h1>
+        <p id="error-message" class="loading-status">WebGL2 is required to view Anime Meadow.</p>
+      </div>
+    </div>
+
+    <script type="module" src="/src/web/boot.ts"></script>
+  </body>
+</html>

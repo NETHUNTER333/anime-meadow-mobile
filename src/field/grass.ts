@@ -169,7 +169,7 @@ export function updateGrass(eye: Vector3, look: Vector3, walker: Vector3, dt: nu
     shared.uWalker.value.copy(walker);
     ahead.set(look.x, 0, look.z).normalize();
     shared.uMid.value.set(eye.x + ahead.x * 11, 0, eye.z + ahead.z * 11);
-    const rich = settings.rich;
-    near.count = rich ? NEAR : Math.round(NEAR * 0.5);
-    far.count = rich ? FAR : Math.round(FAR * 0.5);
+    const density = settings.profile.density;
+    near.count = Math.round(NEAR * density);
+    far.count = Math.round(FAR * density);
 }

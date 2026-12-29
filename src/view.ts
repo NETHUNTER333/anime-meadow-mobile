@@ -3,10 +3,11 @@ import { KeyboardCode, input, renderer, scene } from "clay";
 import { landHeight } from "./field/land";
 import { ROCKS, TREES, trunkRadius } from "./field/plan";
 import { START } from "./graybox/layout";
+import { mobileInput } from "./web/mobile-input";
 
 /**
- * The visitor's eyes. Until the first key or drag the view sways slowly where the reveal is seen best; after that:
- * WASD or arrows walk, Shift runs, a drag looks round, the wheel or Q and E go up and down.
+ * The visitor's eyes. Until the first key, drag, or touch the view sways slowly where the reveal is seen best; after that:
+ * WASD / arrows or left thumbstick walk, Shift / sprint button runs, drag or swipe looks round, wheel / pinch / Q and E go up and down.
  */
 const EYE = 1.62, LOWEST = 0.35, HIGHEST = 9;
 /** How far from the middle one can walk, and how thick the visitor is. */
@@ -61,26 +62,40 @@ function keepOut(x: number, z: number, r: number): void {
 export function updateView(dt: number): void {
     const real = Math.min(0.05, Math.max(dt, 0.0001));
     clock += real;
+    const touch = mobileInput.consumeDeltas();
     if (input.pointer.isDown(0) || input.pointer.isDown(2)) {
         const k = 2.2 / Math.max(300, window.innerHeight);
         turn.yawGoal -= input.pointer.movementX * k;
         turn.pitchGoal = MathUtils.clamp(turn.pitchGoal - input.pointer.movementY * k, -1.2, 1.2);
         idle = idle && Math.abs(input.pointer.movementX) + Math.abs(input.pointer.movementY) === 0;
     }
+    if (touch.yaw !== 0 || touch.pitch !== 0) {
+        turn.yawGoal -= touch.yaw;
+        turn.pitchGoal = MathUtils.clamp(turn.pitchGoal - touch.pitch, -1.2, 1.2);
+        idle = false;
+    }
     turn.yaw = MathUtils.damp(turn.yaw, turn.yawGoal, 14, real);
     turn.pitch = MathUtils.damp(turn.pitch, turn.pitchGoal, 14, real);
 
-    const ahead = held("KeyW", "ArrowUp") - held("KeyS", "ArrowDown"), aside = held("KeyD", "ArrowRight") - held("KeyA", "ArrowLeft"), up = held("KeyE", "PageUp") - held("KeyQ", "PageDown");
+    const keyAhead = held("KeyW", "ArrowUp") - held("KeyS", "ArrowDown");
+    const keyAside = held("KeyD", "ArrowRight") - held("KeyA", "ArrowLeft");
+    const keyUp = held("KeyE", "PageUp") - held("KeyQ", "PageDown");
+    const ahead = MathUtils.clamp(keyAhead + mobileInput.moveForward, -1, 1);
+    const aside = MathUtils.clamp(keyAside + mobileInput.moveRight, -1, 1);
+    const up = MathUtils.clamp(keyUp + mobileInput.altitude, -1, 1);
+
     way.set(-Math.sin(turn.yaw) * ahead + Math.cos(turn.yaw) * aside, 0, -Math.cos(turn.yaw) * ahead - Math.sin(turn.yaw) * aside);
-    if (way.lengthSq() > 1) { way.normalize(); }
-    way.multiplyScalar(held("ShiftLeft", "ShiftRight") > 0 ? 7.5 : 3.0);
+    const stickMag = way.length();
+    if (stickMag > 1) { way.normalize(); }
+    const sprinting = held("ShiftLeft", "ShiftRight") > 0 || mobileInput.sprinting || Math.hypot(mobileInput.moveForward, mobileInput.moveRight) > 0.92;
+    way.multiplyScalar(sprinting ? 7.5 : 3.0);
     speed.x = MathUtils.damp(speed.x, way.x, 8, real);
     speed.z = MathUtils.damp(speed.z, way.z, 8, real);
     at.addScaledVector(speed, real);
-    if (!walked && (ahead !== 0 || aside !== 0)) { walked = true; highGoal = EYE; }
-    highGoal = MathUtils.clamp(highGoal - input.pointer.wheelDeltaY * 0.003 + up * 3 * real, LOWEST, HIGHEST);
+    if (!walked && (Math.abs(ahead) > 0.05 || Math.abs(aside) > 0.05)) { walked = true; highGoal = EYE; }
+    highGoal = MathUtils.clamp(highGoal - input.pointer.wheelDeltaY * 0.003 + touch.height + up * 3 * real, LOWEST, HIGHEST);
     high = MathUtils.damp(high, highGoal, 5, real);
-    if (ahead !== 0 || aside !== 0 || up !== 0 || input.pointer.wheelDeltaY !== 0) { idle = false; }
+    if (Math.abs(ahead) > 0.02 || Math.abs(aside) > 0.02 || up !== 0 || input.pointer.wheelDeltaY !== 0 || touch.height !== 0) { idle = false; }
 
     for (const t of TREES) { keepOut(t.x, t.z, trunkRadius(t)); }
     for (const r of ROCKS) { if (high < r.h + 0.6) { keepOut(r.x, r.z, r.r * 0.9); } }
@@ -99,7 +114,13 @@ export function updateView(dt: number): void {
         camera.position.y += 0.06 * Math.sin(clock * 0.31);
         yaw += s * 0.05;
     }
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    // Widen vertical FOV smoothly on narrow portrait phones so the landscape feels expansive.
+    const targetFov = aspect < 1 ? MathUtils.clamp(50 + (1 - aspect) * 32, 50, 68) : 50;
+    if (Math.abs(camera.fov - targetFov) > 0.05) {
+        camera.fov = MathUtils.damp(camera.fov, targetFov, 10, real);
+    }
     camera.rotation.set(turn.pitch, yaw, 0, "YXZ");
-    camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    camera.aspect = aspect;
     camera.updateProjectionMatrix();
 }

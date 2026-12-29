@@ -1,0 +1,24 @@
+{
+  "name": "Anime Meadow",
+  "short_name": "Anime Meadow",
+  "description": "Explore a sunlit procedural anime landscape directly in your browser on Android, mobile, or desktop.",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#7fb8e0",
+  "theme_color": "#5ea2d6",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

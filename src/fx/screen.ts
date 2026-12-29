@@ -29,9 +29,6 @@ void main() {
     depthTest: false, depthWrite: false,
 });
 
-/** Pixels across the drawing for one point of the window: finer than most screens, then blended down, so that grass and leaves have smooth edges. */
-const FINE = 1.5;
-
 /** Blends the fine drawing down to the screen's pixels. The composer on its own would keep one pixel of each four and drop the rest. */
 const reduce = new ShaderMaterial({
     uniforms: { tDiffuse: { value: new WebGLRenderTarget(4, 4).texture }, uFrom: { value: new Vector2(1, 1) }, uTo: { value: new Vector2(1, 1) } },
@@ -62,27 +59,48 @@ composer.addPass(new ShaderPass(veil));
 composer.addPass(new UnrealBloomPass(new Vector2(window.innerWidth, window.innerHeight), 0.34, 0.55, 0.92));
 composer.addPass(new ShaderPass(lens));
 composer.addPass(new OutputPass());
-composer.addPass(new ShaderPass(reduce));
-let width = 0, height = 0;
+const reducePass = new ShaderPass(reduce);
+composer.addPass(reducePass);
+let width = 0, height = 0, activeFine = 0, activeDpr = 0;
 
 export function drawScreen(camera: PerspectiveCamera, day: number, dt: number): void {
-    const rich = settings.rich;
-    renderer.pixelRatio = Math.min(rich ? 2 : 1.25, window.devicePixelRatio);
-    renderer.bloom.enabled = !rich;
+    const profile = settings.profile;
+    const dpr = Math.min(profile.dpr, window.devicePixelRatio || 1);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    renderer.pixelRatio = dpr;
+    if (width !== w || height !== h || activeDpr !== dpr) {
+        renderer.setSize(w, h, false);
+    }
+
+    renderer.bloom.enabled = !profile.post;
     renderer.bloom.threshold = 0.95;
     renderer.bloom.strength = 0.32;
     renderer.bloom.radius = 0.6;
-    // Without the passes Clay draws the scene by itself.
-    if (!rich) { return; }
-    if (width !== window.innerWidth || height !== window.innerHeight) {
-        width = window.innerWidth;
-        height = window.innerHeight;
-        const wide = Math.round(width * FINE), tall = Math.round(height * FINE);
-        composer.setPixelRatio(FINE);
-        composer.setSize(width, height);
+
+    // Lite preset renders directly without the offscreen depth/bloom pipeline for maximum mobile FPS.
+    if (!profile.post) {
+        width = w;
+        height = h;
+        activeDpr = dpr;
+        renderer.setRenderTarget(null);
+        renderer.render(scene, camera);
+        return;
+    }
+
+    const fine = profile.fine;
+    if (width !== w || height !== h || activeFine !== fine || activeDpr !== dpr) {
+        width = w;
+        height = h;
+        activeFine = fine;
+        activeDpr = dpr;
+        const wide = Math.round(w * fine), tall = Math.round(h * fine);
+        composer.setPixelRatio(fine);
+        composer.setSize(w, h);
         drawn.setSize(wide, tall);
+        reducePass.enabled = fine > 1.01;
         reduce.uniforms.uFrom.value.set(wide, tall);
-        reduce.uniforms.uTo.value.set(width * renderer.pixelRatio, height * renderer.pixelRatio);
+        reduce.uniforms.uTo.value.set(w * dpr, h * dpr);
     }
     updateAtmosphere(camera, day * day * (3 - 2 * day));
     // The air needs the depth of the drawing, so the scene goes into a target of its own first.

@@ -1,0 +1,377 @@
+:root {
+  --glass-bg: rgba(255, 255, 255, 0.24);
+  --glass-bg-active: rgba(255, 255, 255, 0.44);
+  --glass-border: rgba(255, 255, 255, 0.48);
+  --ink: #173440;
+  --ink-soft: #2e5563;
+  --meadow-accent: #5d9c35;
+  --shadow-soft: 0 8px 28px rgba(17, 46, 58, 0.16);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #7fb8e0;
+  font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+#scene-canvas {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  touch-action: none;
+  cursor: grab;
+}
+
+#scene-canvas:active {
+  cursor: grabbing;
+}
+
+/* ---------- Top-right HUD bar ---------- */
+.hud-bar {
+  position: fixed;
+  top: calc(12px + var(--safe-top));
+  right: calc(12px + var(--safe-right));
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hud-btn {
+  appearance: none;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  color: var(--ink);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: var(--shadow-soft);
+  border-radius: 999px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.14s ease, background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.hud-btn svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+
+.hud-btn:hover {
+  background: var(--glass-bg-active);
+}
+
+.hud-btn:active {
+  transform: scale(0.92);
+}
+
+.hud-btn[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(255, 255, 255, 0.9);
+}
+
+.hud-pill {
+  padding: 0 14px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+/* ---------- Touch controls layer ---------- */
+.touch-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.28s ease, visibility 0.28s ease;
+}
+
+body.touch-ui .touch-layer {
+  opacity: 1;
+  visibility: visible;
+}
+
+.joystick-zone {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  width: 44vw;
+  max-width: 280px;
+  height: 48vh;
+  max-height: 260px;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.joystick-base {
+  position: fixed;
+  left: calc(24px + var(--safe-left));
+  bottom: calc(24px + var(--safe-bottom));
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.09));
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 8px 24px rgba(15, 42, 54, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.62;
+  transition: opacity 0.18s ease, border-color 0.18s ease;
+}
+
+.joystick-base.active {
+  opacity: 0.96;
+  border-color: rgba(255, 255, 255, 0.85);
+}
+
+.joystick-knob {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(229, 244, 248, 0.72));
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 4px 12px rgba(16, 44, 54, 0.22);
+  transform: translate3d(0, 0, 0);
+  will-change: transform;
+}
+
+.touch-actions {
+  position: fixed;
+  right: calc(20px + var(--safe-right));
+  bottom: calc(24px + var(--safe-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  pointer-events: auto;
+}
+
+.pad-btn {
+  appearance: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.48);
+  background: rgba(255, 255, 255, 0.22);
+  color: var(--ink);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: var(--shadow-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: none;
+  transition: transform 0.12s ease, background-color 0.15s ease;
+}
+
+.pad-btn svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+
+.pad-btn:active,
+.pad-btn.active,
+.pad-btn[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.68);
+  transform: scale(0.92);
+}
+
+.pad-run {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  width: 52px;
+  height: 52px;
+}
+
+/* ---------- First-visit gesture hint ---------- */
+.gesture-hint {
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + var(--safe-bottom));
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.26);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 6px 20px rgba(17, 46, 58, 0.12);
+  white-space: nowrap;
+  z-index: 15;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+
+.gesture-hint.visible {
+  opacity: 1;
+}
+
+/* Compact adjustments for landscape phones */
+@media (max-height: 500px) and (orientation: landscape) {
+  .joystick-base {
+    width: 96px;
+    height: 96px;
+    left: calc(18px + var(--safe-left));
+    bottom: calc(16px + var(--safe-bottom));
+  }
+  .joystick-knob {
+    width: 42px;
+    height: 42px;
+  }
+  .touch-actions {
+    flex-direction: row;
+    right: calc(18px + var(--safe-right));
+    bottom: calc(18px + var(--safe-bottom));
+  }
+  .pad-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .gesture-hint {
+    bottom: calc(10px + var(--safe-bottom));
+    font-size: 11px;
+  }
+}
+
+/* Compact adjustments for narrow portrait phones */
+@media (max-width: 420px) {
+  .hud-bar {
+    gap: 6px;
+  }
+  .hud-btn {
+    min-width: 36px;
+    height: 36px;
+  }
+  .hud-pill {
+    padding: 0 11px;
+    font-size: 11px;
+  }
+  .gesture-hint {
+    bottom: calc(148px + var(--safe-bottom));
+    font-size: 11px;
+  }
+}
+
+/* ---------- Loading & error screens ---------- */
+.loading-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: linear-gradient(180deg, #5da4dc 0%, #9fd2ed 48%, #d7eccd 78%, #a7ce6d 100%);
+  transition: opacity 0.6s ease, visibility 0.6s ease;
+}
+
+.loading-screen[hidden] {
+  display: none;
+}
+
+.loading-screen.fade-out {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.loading-card {
+  width: min(320px, 100%);
+  padding: 28px 24px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.54);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 18px 48px rgba(17, 50, 62, 0.16);
+  text-align: center;
+}
+
+.loading-emblem {
+  width: 76px;
+  height: 76px;
+  margin: 0 auto 14px;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 10px 24px rgba(21, 61, 74, 0.18);
+}
+
+.loading-emblem img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.loading-title {
+  margin: 0 0 6px;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.loading-status {
+  margin: 0 0 18px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+.loading-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(23, 52, 64, 0.12);
+  overflow: hidden;
+}
+
+.loading-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #4f9b3a, #86c949);
+  transition: width 0.22s ease-out;
+}

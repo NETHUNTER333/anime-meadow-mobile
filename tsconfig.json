@@ -1,5 +1,19 @@
 {
-  "extends": "./.clay/types/tsconfig.json",
-  "include": ["**/*.ts", "**/*.tsx"],
-  "exclude": [".clay"]
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "allowImportingTsExtensions": false,
+    "isolatedModules": true,
+    "noEmit": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "paths": {
+      "clay": ["./src/web/clay.ts"]
+    }
+  },
+  "include": ["main.ts", "src/**/*.ts", "src/web/**/*.ts"],
+  "exclude": ["node_modules", "dist", "models", "tests", "tools", ".clay"]
 }

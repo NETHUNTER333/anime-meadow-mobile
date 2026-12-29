@@ -287,10 +287,10 @@ export class Foliage {
         return mesh;
     }
 
-    /** Half the sprays, each larger, for the light picture. */
+    /** Thins sprays by quality preset and enlarges the remaining cards so crowns stay lush. */
     thin(): void {
-        const rich = settings.rich;
-        if (this.mesh !== null) { this.mesh.count = rich ? this.count : Math.round(this.count * 0.5); this.mesh.visible = drawn(); }
-        fuller.value = rich ? 1 : 1.32;
+        const density = settings.profile.density;
+        if (this.mesh !== null) { this.mesh.count = Math.round(this.count * density); this.mesh.visible = drawn(); }
+        fuller.value = 1 / Math.sqrt(Math.max(0.35, density * 0.8 + 0.2));
     }
 }

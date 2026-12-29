@@ -38,7 +38,7 @@ const paint = new ShaderMaterial({
 varying vec3 vRay;
 void main() {
     vRay = transpose(mat3(viewMatrix)) * vec3(position.x / projectionMatrix[0][0], position.y / projectionMatrix[1][1], -1.0);
-    gl_Position = vec4(position.xy, 0.0, 1.0); // The far plane: depth is reversed.
+    gl_Position = vec4(position.xy, 0.999999, 1.0); // Standard WebGL2 far plane.
 }`,
     fragmentShader: `
 uniform sampler2D uClouds;

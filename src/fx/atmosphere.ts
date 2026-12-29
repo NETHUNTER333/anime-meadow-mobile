@@ -1,8 +1,9 @@
-import { DepthTexture, FloatType, HalfFloatType, PerspectiveCamera, ShaderMaterial, Texture, Vector2, Vector3, Vector4, WebGLRenderTarget } from "three";
+import { DepthTexture, HalfFloatType, PerspectiveCamera, ShaderMaterial, Texture, UnsignedIntType, Vector2, Vector3, Vector4, WebGLRenderTarget } from "three";
 import { air } from "../field/air";
 import { breeze } from "../field/grass";
 import { TREES } from "../field/plan";
 import { NOISE } from "../field/wave";
+import { settings } from "../settings";
 
 /**
  * The air of the meadow, worked out from the finished drawing and its depth: every pixel knows where in the world it lies.
@@ -13,9 +14,9 @@ import { NOISE } from "../field/wave";
  *   glow      the haze toward the sun is warmer
  *   colour    more between light and shade, by brightness alone; shade cooler, light warmer
  */
-export const depth = new DepthTexture(16, 16, FloatType);
-/** What the camera sees, four samples to a pixel, and how far away it is. */
-export const drawn = new WebGLRenderTarget(16, 16, { type: HalfFloatType, samples: 4, depthTexture: depth });
+export const depth = new DepthTexture(16, 16, UnsignedIntType);
+/** What the camera sees and how far away it is (non-MSAA for broad mobile WebGL2 compatibility). */
+export const drawn = new WebGLRenderTarget(16, 16, { type: HalfFloatType, samples: 0, depthTexture: depth });
 
 /** Middle and radius of each great crown, by the kinds of trees.ts at size 1: height of the middle, radius. */
 const SHAPE = [[5.3, 3.5], [5.3, 3.5], [5.3, 3.4], [4.9, 2.2], [5.6, 2.0], [5.2, 1.9]];
@@ -32,15 +33,15 @@ uniform vec3 uUp;
 uniform vec3 uAhead;
 uniform vec2 uRange;
 varying vec2 vUv;
-/** How far in front of the lens, in metres. Depth is reversed: 1 near, 0 far. */
-float metres(vec2 at) { float d = texture2D(tDepth, at).r; return uRange.x * uRange.y / (uRange.x + d * (uRange.y - uRange.x)); }
+/** How far in front of the lens, in metres. Standard WebGL2 depth: 0 near, 1 far. */
+float metres(vec2 at) { float d = texture2D(tDepth, at).r; return uRange.x * uRange.y / max(0.0001, uRange.y - d * (uRange.y - uRange.x)); }
 `;
 const vertexShader = `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 
 export const veil = new ShaderMaterial({
     uniforms: {
         tDiffuse: { value: drawn.texture as Texture }, tScene: { value: drawn.texture }, tDepth: { value: depth }, ...view, uSun: air.uSun,
-        uCrowns: { value: crowns }, uAir: { value: 0 }, uDrift: { value: new Vector2() }, uTime: { value: 0 },
+        uCrowns: { value: crowns }, uAir: { value: 0 }, uDrift: { value: new Vector2() }, uTime: { value: 0 }, uShaftSteps: { value: 22 },
     },
     vertexShader,
     fragmentShader: `
@@ -51,6 +52,7 @@ uniform vec4 uCrowns[${TREES.length}];
 uniform float uAir;
 uniform vec2 uDrift;
 uniform float uTime;
+uniform float uShaftSteps;
 ${NOISE}
 /** Where the light that reaches a place comes past the ground: the same for all places on one ray of the sun. */
 vec2 along(vec3 p) { return p.xz - uSun.xz / uSun.y * p.y; }
@@ -94,14 +96,16 @@ void main() {
         if (under > 0.0) c = mix(c, c * vec3(3.1, 2.25, 1.55), leaks(along(at), 0.7) * under * uAir * 0.75 * (1.0 - smoothstep(0.10, 0.30, light)));
     }
     // Shafts: the light that hangs in the air between the lens and the place, where it has come through a crown. Only low, under the crowns, where the air is damp.
-    const float STEPS = 22.0; float sum = 0.0, end = min(far, 52.0), start = 2.5;
-    if (end > start) {
+    float sum = 0.0, end = min(far, 52.0), start = 2.5;
+    if (uShaftSteps > 0.5 && end > start) {
         float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-        for (float i = 0.0; i < STEPS; i += 1.0) {
-            vec3 p = uEye + way * mix(start, end, (i + jitter) / STEPS); float s = shaded(p, 1.0);
+        for (int idx = 0; idx < 22; idx++) {
+            float i = float(idx);
+            if (i >= uShaftSteps) break;
+            vec3 p = uEye + way * mix(start, end, (i + jitter) / uShaftSteps); float s = shaded(p, 1.0);
             if (s > 0.0) { vec2 q = along(p); sum += s * smoothstep(0.52, 0.70, noise2(q * 0.52 + vec2(3.0 + 0.05 * uTime, 8.0))) * smoothstep(-0.2, 0.8, p.y) * (1.0 - smoothstep(3.5, 6.5, p.y)); }
         }
-        sum *= (end - start) / STEPS;
+        sum *= (end - start) / uShaftSteps;
     }
     c += vec3(1.00, 0.93, 0.70) * (1.0 - exp(-sum * 0.11)) * uAir * (0.40 - 0.24 * toward * toward) * (1.0 - smoothstep(0.10, 0.21, way.y));
     // Toward the sun the haze is bright and warm, more so the more of it lies before a thing.
@@ -117,6 +121,7 @@ export function updateAtmosphere(camera: PerspectiveCamera, day: number): void {
     const u = veil.uniforms, t = breeze.uTime.value;
     u.uAir.value = day;
     u.uTime.value = t;
+    u.uShaftSteps.value = settings.profile.shaftSteps;
     u.uDrift.value.set(CLOUDS[0] - GOES[0] * t, CLOUDS[1] - GOES[1] * t);
     camera.updateMatrixWorld(true);
     const high = Math.tan(camera.fov * Math.PI / 360), e = camera.matrixWorld.elements;
