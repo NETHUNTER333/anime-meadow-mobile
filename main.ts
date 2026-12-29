@@ -17,7 +17,7 @@ export function update(dt: number): void {
 }
 
 export function lateUpdate(dt: number): void {
-    updateView(dt);
+    updateView(dt, reveal.day);
     updateArena();
     updateDaylight(camera.position, reveal.day, dt);
     updateField(camera, walker, dt);

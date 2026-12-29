@@ -24,8 +24,12 @@ const ASSET_MANIFEST = {
     "assets/textures/field/rockface.png",
     "assets/textures/field/life.png",
     "assets/textures/field/leaves.png",
+    "assets/textures/pilot/clear.png",
+    "assets/textures/pilot/coat.png",
+    "assets/textures/pilot/legs.png",
+    "assets/textures/pilot/emblem.png",
   ],
-  gltfs: ["assets/models/rocks.glb", "assets/models/scree.glb"],
+  gltfs: ["assets/models/rocks.glb", "assets/models/scree.glb", "assets/models/pilot.glb"],
   audios: [
     "assets/audio/wind.wav",
     "assets/audio/birds.wav",
@@ -311,7 +315,7 @@ async function boot(): Promise<void> {
   };
 
   if (!mobile) {
-    hint.textContent = "WASD to walk • Drag to look • Scroll to glide • Space to replay";
+    hint.textContent = "WASD to move • Shift to sprint • Drag to orbit • Scroll to zoom • Space to replay";
   }
 
   try {
