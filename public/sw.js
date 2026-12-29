@@ -1,4 +1,4 @@
-const CACHE_NAME = "anime-meadow-v4";
+const CACHE_NAME = "anime-meadow-v5";
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();
@@ -20,8 +20,8 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET" || !req.url.startsWith(self.location.origin)) return;
 
-  // Cache-first for immutable media assets; network-first for app shell.
-  const isAsset = /\/assets\/|\.(png|jpg|webp|glb|wav|woff2?)$/i.test(req.url);
+  // Cache-first for immutable media assets, Draco decoders, and CC0 GLBs; network-first for app shell.
+  const isAsset = /\/assets\/|\/draco\/|\.(png|jpg|webp|glb|wav|wasm|woff2?)$/i.test(req.url);
   if (isAsset) {
     event.respondWith(
       caches.match(req).then((cached) => {

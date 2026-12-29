@@ -20,6 +20,7 @@ import {
     PROLOGUE_INTRO,
     PUZZLE_BRAZIERS,
     SHASTRARTHA_QUESTIONS,
+    SHRINE_CENTER,
     SOMA_LOTUSES,
     UMA_REVEAL_DIALOGUE,
     YAKSHA_POS,
@@ -36,7 +37,6 @@ let dialogueQueue: DialogueLine[] = [];
 let dialogueIndex = 0;
 let afterDialogue: (() => void) | null = null;
 
-// Shastrartha duel transient state
 export interface ShastrarthaState {
     active: boolean;
     index: number;
@@ -158,13 +158,13 @@ export function getMaxStamina(): number {
 export function offerSomaLotuses(): boolean {
     const available = state.collectedLotuses.length - state.offeredLotuses;
     if (available <= 0) {
-        toast("Yajna Altar", "Gather Soma Lotuses across the valley first");
+        toast("Yajna Altar", "Gather Soma Lotuses across the realms first");
         return false;
     }
     state.offeredLotuses += available;
     state.score += available * 100;
     sfx.astra();
-    toast(`Offered ${available} Soma Lotus`, `Max Prana Stamina -> ${getMaxStamina()}`);
+    toast(`Offered ${available} Soma Lotus`, `Max Prana Stamina → ${getMaxStamina()}`);
     notify();
     return true;
 }
@@ -175,7 +175,7 @@ export function addAyasOre(nodeId: string, amount = 2): void {
     state.ayasOre += amount;
     state.score += 75;
     sfx.ore();
-    toast(`+${amount} Ayas Ore`, `Total: ${state.ayasOre} (Open Forge [B])`);
+    toast(`+${amount} Ayas Ore`, `Total: ${state.ayasOre} (Forge [B])`);
     notify();
 }
 
@@ -183,7 +183,12 @@ export function markBrazierIgnited(id: string): void {
     if (!state.ignitedBraziers.includes(id)) {
         state.ignitedBraziers.push(id);
         sfx.stone();
-        toast("Homa Brazier Ignited", `${state.ignitedBraziers.length}/${PUZZLE_BRAZIERS.length} lit — swirl with Vayu!`);
+        const n = state.ignitedBraziers.length;
+        if (n >= PUZZLE_BRAZIERS.length) {
+            toast("All 3 Braziers Lit!", "Press [F] at Shrine Altar or hit with Vayu!");
+        } else {
+            toast("Homa Brazier Ignited", `${n}/${PUZZLE_BRAZIERS.length} lit — ignite the rest with Agni`);
+        }
         notify();
     }
 }
@@ -193,24 +198,29 @@ export function completePuzzleShrine(): void {
     state.puzzleSolved = true;
     state.ayasOre += 4;
     state.blueprints += 1;
-    state.score += 400;
+    state.score += 450;
     unlockAchievement("brazier_solved");
-    toast("Naimisharanya Shrine Unlocked!", "+4 Ayas Ore • +1 Shilpa Shastra");
+    sfx.questComplete();
+    toast("Naimisharanya Shrine Complete!", "+4 Ayas Ore • Next: Naimisharanya Fort!");
     syncActProgress();
     notify();
 }
 
 export function markCampCleared(campId: string, isBoss = false): void {
+    const c = ENEMY_CAMPS.find((x) => x.id === campId);
     if (!state.clearedCamps.includes(campId)) {
         state.clearedCamps.push(campId);
-        state.ayasOre += 2;
-        state.score += isBoss ? 600 : 250;
-        const c = ENEMY_CAMPS.find((x) => x.id === campId);
-        toast(`Camp Purified`, `${c?.name ?? "Shadows cleared"} (+2 Ayas Ore)`);
+        state.ayasOre += c?.isFort ? 4 : 2;
+        state.score += c?.isFort ? 650 : isBoss ? 500 : 250;
+        toast(
+            c?.isFort ? `Fort Liberated!` : `Camp Purified`,
+            `${c?.name ?? "Shadows cleared"} (+${c?.isFort ? 4 : 2} Ayas Ore)`
+        );
         sfx.questComplete();
+        if (c?.achievementId) unlockAchievement(c.achievementId);
     }
     if (isBoss) state.bossDefeated = true;
-    if (state.clearedCamps.length >= ENEMY_CAMPS.length) {
+    if (["camp_east", "camp_west", "camp_north"].every((id) => state.clearedCamps.includes(id))) {
         unlockAchievement("camps_cleared");
     }
     syncActProgress();
@@ -250,16 +260,22 @@ export function getMinedOres(): Set<string> {
 }
 
 function syncActProgress(): void {
+    const outpostsDone =
+        state.clearedCamps.includes("camp_east") && state.clearedCamps.includes("camp_west");
     if (!state.prologueDone) {
         state.questIndex = 0;
-    } else if (state.clearedCamps.length < ENEMY_CAMPS.length) {
+    } else if (!outpostsDone) {
         state.questIndex = 1;
     } else if (!state.puzzleSolved) {
         state.questIndex = 2;
-    } else if (!state.completedTargets.includes("himavat_visit")) {
+    } else if (!state.clearedCamps.includes("camp_north")) {
         state.questIndex = 3;
-    } else if (!state.shastrarthaWon) {
+    } else if (!state.clearedCamps.includes("camp_himalaya")) {
         state.questIndex = 4;
+    } else if (!state.clearedCamps.includes("camp_mithila")) {
+        state.questIndex = 5;
+    } else if (!state.shastrarthaWon) {
+        state.questIndex = 6;
     } else {
         state.questIndex = BRAHMAN_ACTS.length - 1;
         state.completedAll = true;
@@ -271,16 +287,39 @@ export function getActiveAct() {
     return state.completedAll ? null : BRAHMAN_ACTS[state.questIndex] ?? null;
 }
 
-export function getActiveObjectiveCoords(): { x: number; z: number; label: string; kind: "yaksha" | "camp" | "shrine" | "overlook" | "uma" } | null {
+export function getActiveObjectiveCoords(): {
+    x: number;
+    z: number;
+    label: string;
+    kind: "yaksha" | "camp" | "shrine" | "fort" | "citadel" | "uma";
+} | null {
     const act = getActiveAct();
     if (!act) return null;
-    if (act.id === "prologue") return { x: YAKSHA_POS.x, z: YAKSHA_POS.z, label: act.targetLabel, kind: "yaksha" };
-    if (act.id === "act1") {
-        const nextCamp = ENEMY_CAMPS.find((c) => !state.clearedCamps.includes(c.id)) ?? ENEMY_CAMPS[0];
-        return { x: nextCamp.x, z: nextCamp.z, label: `Purify ${nextCamp.name} (${state.clearedCamps.length}/3)`, kind: "camp" };
+    if (act.id === "prologue") {
+        return { x: YAKSHA_POS.x, z: YAKSHA_POS.z, label: act.targetLabel, kind: "yaksha" };
     }
-    if (act.id === "act1_shrine") return { x: -5.8, z: -16.8, label: act.targetLabel, kind: "shrine" };
-    if (act.id === "act2") return { x: 1.4, z: -28.0, label: act.targetLabel, kind: "overlook" };
+    if (act.id === "act1") {
+        const nextCamp = ["camp_east", "camp_west"].find((id) => !state.clearedCamps.includes(id));
+        const def = ENEMY_CAMPS.find((c) => c.id === nextCamp) ?? ENEMY_CAMPS[0];
+        const done = ["camp_east", "camp_west"].filter((id) => state.clearedCamps.includes(id)).length;
+        return { x: def.x, z: def.z, label: `Purify ${def.name} (${done}/2)`, kind: "camp" };
+    }
+    if (act.id === "act1_shrine") {
+        const lit = state.ignitedBraziers.length;
+        if (lit >= PUZZLE_BRAZIERS.length) {
+            return { x: SHRINE_CENTER.x, z: SHRINE_CENTER.z, label: "Resonate Shrine [F] / Vayu!", kind: "shrine" };
+        }
+        return { x: SHRINE_CENTER.x, z: SHRINE_CENTER.z, label: `Light Homa Braziers (${lit}/3)`, kind: "shrine" };
+    }
+    if (act.id === "act2_fort") {
+        return { x: -26.0, z: -28.0, label: "Storm Naimisharanya Fort", kind: "fort" };
+    }
+    if (act.id === "act3_himalaya") {
+        return { x: 6.0, z: -72.0, label: "Defeat Vritra at Kailasha", kind: "citadel" };
+    }
+    if (act.id === "act4_mithila") {
+        return { x: 54.0, z: -22.0, label: "Best Mithila Fort Warden", kind: "fort" };
+    }
     return { x: NPC_UMA.x, z: NPC_UMA.z, label: act.targetLabel, kind: "uma" };
 }
 
@@ -386,23 +425,29 @@ export interface InteractOption {
     id: string;
     verb: string;
     label: string;
-    kind: "uma" | "yajna" | "shastrartha" | "lotus" | "yaksha";
+    kind: "uma" | "yajna" | "shastrartha" | "shrine" | "yaksha";
 }
 
 export function getNearestInteractable(px: number, pz: number): InteractOption | null {
-    // Yaksha in Prologue
-    if (!state.prologueDone && Math.hypot(YAKSHA_POS.x - px, YAKSHA_POS.z - pz) <= 4.5) {
-        return { id: "yaksha_hint", verb: "OBSERVE", label: "The Yaksha (or [G] Kena Sight)", kind: "yaksha" };
+    if (!state.prologueDone && Math.hypot(YAKSHA_POS.x - px, YAKSHA_POS.z - pz) <= 4.6) {
+        return { id: "yaksha_hint", verb: "OBSERVE", label: "The Yaksha (Kena Sight)", kind: "yaksha" };
+    }
+    // Naimisharanya Shrine: guaranteed completion via [F] once all 3 braziers are lit (no soft-lock!)
+    if (!state.puzzleSolved && Math.hypot(SHRINE_CENTER.x - px, SHRINE_CENTER.z - pz) <= 4.8) {
+        if (state.ignitedBraziers.length >= PUZZLE_BRAZIERS.length) {
+            return { id: "shrine_complete", verb: "UNSEAL", label: "Naimisharanya Shrine Altar", kind: "shrine" };
+        }
+        return { id: "shrine_light", verb: "IGNITE", label: `Homa Altar (${state.ignitedBraziers.length}/3)`, kind: "shrine" };
     }
     // Uma Haimavati (Wisdom / Shastrartha)
-    if (Math.hypot(NPC_UMA.x - px, NPC_UMA.z - pz) <= 3.6) {
-        if (state.prologueDone && state.questIndex >= 4 && !state.shastrarthaWon) {
+    if (Math.hypot(NPC_UMA.x - px, NPC_UMA.z - pz) <= 3.8) {
+        if (state.prologueDone && state.questIndex >= 6 && !state.shastrarthaWon) {
             return { id: "shastrartha", verb: "DUEL", label: "Shastrartha with Uma", kind: "shastrartha" };
         }
         return { id: "uma_talk", verb: "TALK", label: "Uma Haimavati", kind: "uma" };
     }
     // Saraswati Yajna Waypoint (Offer Soma Lotus / Attune Jijnasu!)
-    if (Math.hypot(0 - px, 7.4 - pz) <= 3.5) {
+    if (Math.hypot(0 - px, 7.4 - pz) <= 3.6) {
         const unoffered = state.collectedLotuses.length - state.offeredLotuses;
         if (unoffered > 0) {
             return { id: "offer_lotus", verb: "OFFER", label: `Soma Lotus (${unoffered})`, kind: "yajna" };
@@ -423,6 +468,15 @@ export function triggerInteract(px: number, pz: number, onTriggerKena?: () => vo
         onTriggerKena?.();
         return true;
     }
+    if (opt.id === "shrine_complete") {
+        completePuzzleShrine();
+        return true;
+    }
+    if (opt.id === "shrine_light") {
+        const unlit = PUZZLE_BRAZIERS.find((b) => !state.ignitedBraziers.includes(b.id));
+        if (unlit) markBrazierIgnited(unlit.id);
+        return true;
+    }
     if (opt.id === "offer_lotus") {
         offerSomaLotuses();
         return true;
@@ -441,10 +495,10 @@ export function triggerInteract(px: number, pz: number, onTriggerKena?: () => vo
             {
                 speaker: "Uma Haimavati",
                 role: "Goddess of Supreme Wisdom",
-                color: "#4bc3f5",
+                color: "#7be2ff",
                 text: act
                     ? `${act.act} — ${act.title}: ${act.summary}`
-                    : "You have restored Rta across Saraswati Valley! Feel free to duel in Shastrartha, forge Pinaka, or explore with OpenGame heroes.",
+                    : "Rta shines across Saraswati, Naimisharanya, Kailasha in the Himalayas, and Mithila Fort! Open the Map [Tab] to revisit any citadel.",
             },
         ]);
         return true;
@@ -453,10 +507,9 @@ export function triggerInteract(px: number, pz: number, onTriggerKena?: () => vo
 }
 
 export function updateQuestProximity(px: number, pz: number): void {
-    // Collect Soma Lotuses on contact
     for (const l of SOMA_LOTUSES) {
         if (state.collectedLotuses.includes(l.id)) continue;
-        if (Math.hypot(l.x - px, l.z - pz) <= 2.35) {
+        if (Math.hypot(l.x - px, l.z - pz) <= 2.6) {
             state.collectedLotuses.push(l.id);
             state.score += 60;
             sfx.wisp();
@@ -464,22 +517,10 @@ export function updateQuestProximity(px: number, pz: number): void {
             notify();
         }
     }
-
-    // Discover Yajna Waypoints
     for (const lm of LANDMARKS) {
-        if (!state.visitedWaypoints.includes(lm.id) && Math.hypot(lm.x - px, lm.z - pz) <= 6.2) {
+        if (!state.visitedWaypoints.includes(lm.id) && Math.hypot(lm.x - px, lm.z - pz) <= 8.5) {
             markWaypointVisited(lm.id);
         }
-    }
-
-    // Act II: Himavat Overlook
-    if (state.prologueDone && !state.completedTargets.includes("himavat_visit") && Math.hypot(1.4 - px, -28.0 - pz) <= 4.6) {
-        state.completedTargets.push("himavat_visit");
-        state.score += 250;
-        sfx.questComplete();
-        toast("Himavat Overlook Reached", "Speak with Uma for Act III: Shastrartha!");
-        syncActProgress();
-        notify();
     }
 }
 
@@ -489,7 +530,7 @@ export function getExplorationPct(): number {
         SOMA_LOTUSES.length +
         AYAS_ORES.length +
         ENEMY_CAMPS.length +
-        (1 /* prologue */ + 1 /* shrine */ + 1 /* shastrartha */);
+        3;
     const done =
         state.visitedWaypoints.length +
         state.collectedLotuses.length +

@@ -4,6 +4,7 @@ import {
   audio,
   bindDesktopInput,
   endInputFrame,
+  getRenderer,
   initRenderer,
   onMuteChange,
   preloadAssets,
@@ -417,6 +418,9 @@ async function boot(): Promise<void> {
     // Start frame loop (run warm-up frames before fading loading screen so shaders compile cleanly).
     let lastTime = performance.now();
     let frameCount = 0;
+    let dprScaledDown = false;
+    let lowFpsMs = 0;
+    let lowFpsFrames = 0;
 
     const tick = (now: number) => {
       requestAnimationFrame(tick);
@@ -430,6 +434,21 @@ async function boot(): Promise<void> {
       endInputFrame();
 
       frameCount += 1;
+      if (mobile && settings.quality === "lite" && !dprScaledDown && frameCount > 30) {
+        lowFpsMs += rawMs;
+        lowFpsFrames += 1;
+        if (lowFpsMs >= 3000) {
+          const avgFps = (lowFpsFrames * 1000) / lowFpsMs;
+          const r = getRenderer();
+          if (avgFps < 22 && r && r.getPixelRatio() > 0.76) {
+            r.setPixelRatio(0.75);
+            dprScaledDown = true;
+          }
+          lowFpsMs = 0;
+          lowFpsFrames = 0;
+        }
+      }
+
       if (frameCount === 3) {
         loadingScreen.classList.add("fade-out");
         setTimeout(() => {

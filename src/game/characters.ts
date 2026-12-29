@@ -195,12 +195,14 @@ export const PARTY_MEMBERS: PartyMember[] = [
 
 export const NPC_PORTRAITS: Record<string, string> = {
     "The Yaksha": CDN_MANIFEST["tengu-oracle-miyako"].picture,
-    "Uma Haimavati": CDN_MANIFEST["devika-menon"].picture,
+    "Uma Haimavati": CDN_MANIFEST["channary-meas"].picture,
     "Jijnasu": CDN_MANIFEST["rohan-kapoor"].picture,
     "Agni": CDN_MANIFEST["valen-sunspire"].picture,
     "Vayu": CDN_MANIFEST["ananya-patwardhan"].picture,
     "Nachiketa": CDN_MANIFEST["seoyeon-kwon"].picture,
     "Tamasura": CDN_MANIFEST["oni-matriarch-benizakura"].picture,
+    "Vritra's Herald": CDN_MANIFEST["crystal-titan-rhodonite"].picture,
+    "Mithila Warden": CDN_MANIFEST["slate-nimbus"].picture,
 };
 
 export interface OpenGameCharacter {

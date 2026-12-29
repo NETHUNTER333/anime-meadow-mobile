@@ -23,6 +23,7 @@ import { scene } from "clay";
 import { landHeight } from "../field/land";
 import { flare } from "../fx/magic";
 import { instantiateCdnRig, onCdnAssetReady, type MixedRigInstance } from "./asset-cdn";
+import "./imported-world";
 import {
     AYAS_ORES,
     NPC_UMA,
@@ -45,40 +46,40 @@ function toonMat(color: string): MeshToonMaterial {
     return new MeshToonMaterial({ color, gradientMap: toonGrad });
 }
 
-function addOutline(mesh: Mesh, thickness = 1.04, color = "#202438"): void {
+function addOutline(mesh: Mesh, thickness = 1.022, color = "#3a3126"): void {
     const out = new Mesh(mesh.geometry, new MeshBasicMaterial({ color, side: BackSide }));
     out.scale.setScalar(thickness);
     mesh.add(out);
 }
 
-/* ---------- NPC: Uma Haimavati (REAL OpenGame `devika-menon` + luminous lotus fallback) ---------- */
+/* ---------- NPC: Uma Haimavati (DISTINCT OpenGame `channary-meas`, NEVER clones playable Uma!) ---------- */
 const umaGroup = new Group();
 umaGroup.name = "NPC_Uma";
 umaGroup.position.set(NPC_UMA.x, landHeight(NPC_UMA.x, NPC_UMA.z), NPC_UMA.z);
 umaGroup.rotation.y = Math.atan2(-NPC_UMA.x, 7.8 - NPC_UMA.z);
 
 const umaFallback = new Group();
-const umaLotusOrb = new Mesh(new OctahedronGeometry(0.32, 0), new MeshBasicMaterial({ color: "#ffd97d", transparent: true, opacity: 0.85 }));
+const umaLotusOrb = new Mesh(new OctahedronGeometry(0.32, 0), new MeshBasicMaterial({ color: "#7be2ff", transparent: true, opacity: 0.72 }));
 umaLotusOrb.position.y = 1.15;
 umaLotusOrb.scale.set(0.85, 1.4, 0.85);
 umaFallback.add(umaLotusOrb);
-const umaRing = new Mesh(new TorusGeometry(0.55, 0.025, 6, 20), new MeshBasicMaterial({ color: "#4bc3f5", transparent: true, opacity: 0.72 }));
+const umaRing = new Mesh(new TorusGeometry(0.55, 0.024, 6, 20), new MeshBasicMaterial({ color: "#f6cf6c", transparent: true, opacity: 0.7 }));
 umaRing.rotation.x = Math.PI / 2;
 umaRing.position.y = 0.85;
 umaFallback.add(umaRing);
 umaGroup.add(umaFallback);
 
-const umaHalo = new Mesh(new TorusGeometry(0.38, 0.018, 6, 24), new MeshBasicMaterial({ color: "#f6cf6c", transparent: true, opacity: 0.75 }));
-umaHalo.position.set(0, 1.52, -0.22);
+const umaHalo = new Mesh(new TorusGeometry(0.38, 0.018, 6, 24), new MeshBasicMaterial({ color: "#f6cf6c", transparent: true, opacity: 0.72 }));
+umaHalo.position.set(0, 1.56, -0.22);
 umaGroup.add(umaHalo);
 const umaDiamond = new Mesh(new OctahedronGeometry(0.11, 0), new MeshBasicMaterial({ color: "#ffe07d" }));
-umaDiamond.position.set(0, 2.08, 0);
+umaDiamond.position.set(0, 2.12, 0);
 umaGroup.add(umaDiamond);
 
 let umaRig: MixedRigInstance | null = null;
 root.add(umaGroup);
 
-/* ---------- Prologue: The Yaksha (REAL OpenGame `tengu-oracle-miyako` + radiant Blade of Grass) ---------- */
+/* ---------- Prologue: The Yaksha (OpenGame `tengu-oracle-miyako` + radiant Blade of Grass) ---------- */
 const yakshaGroup = new Group();
 yakshaGroup.name = "TheYaksha";
 yakshaGroup.position.set(YAKSHA_POS.x, landHeight(YAKSHA_POS.x, YAKSHA_POS.z), YAKSHA_POS.z);
@@ -115,8 +116,8 @@ let yakshaRig: MixedRigInstance | null = null;
 root.add(yakshaGroup);
 
 function upgradeNpcRigs(id: string): void {
-    if (id === "devika-menon" && !umaRig) {
-        const r = instantiateCdnRig("devika-menon");
+    if (id === "channary-meas" && !umaRig) {
+        const r = instantiateCdnRig("channary-meas");
         if (r) {
             r.play("idle");
             umaGroup.add(r.wrapper);
@@ -137,31 +138,32 @@ function upgradeNpcRigs(id: string): void {
 
 onCdnAssetReady((id) => upgradeNpcRigs(id));
 
-/* ---------- First Yajna Waypoint Fire Altar (Saraswati Riverbank) ---------- */
+/* ---------- First Yajna Waypoint Fire Altar (flame seated inside CC0 firepit.glb) ---------- */
 const yajnaGroup = new Group();
 yajnaGroup.position.set(-2.4, landHeight(-2.4, 6.2), 6.2);
-const yBase = new Mesh(new CylinderGeometry(0.88, 1.05, 0.34, 8), toonMat("#8f7858"));
-yBase.position.y = 0.17;
-yBase.castShadow = true;
-addOutline(yBase, 1.022, "#3c3024");
-yajnaGroup.add(yBase);
-const yBowl = new Mesh(new CylinderGeometry(0.55, 0.38, 0.38, 8), toonMat("#6e4d2e"));
-yBowl.position.y = 0.52;
-addOutline(yBowl, 1.025, "#36271a");
-yajnaGroup.add(yBowl);
-const yFlame = new Mesh(new OctahedronGeometry(0.24, 0), new MeshBasicMaterial({ color: "#ff9a42" }));
-yFlame.scale.set(0.8, 1.5, 0.8);
-yFlame.position.y = 1.02;
+const yFlame = new Mesh(
+    new OctahedronGeometry(0.24, 0),
+    new MeshBasicMaterial({ color: "#ffae4d", blending: AdditiveBlending, transparent: true, opacity: 0.92 })
+);
+yFlame.scale.set(0.8, 1.65, 0.8);
+yFlame.position.y = 0.86;
 yajnaGroup.add(yFlame);
+const yHalo = new Mesh(
+    new RingGeometry(0.46, 0.62, 24),
+    new MeshBasicMaterial({ color: "#f6cf6c", side: DoubleSide, transparent: true, opacity: 0.55, blending: AdditiveBlending })
+);
+yHalo.rotation.x = -Math.PI / 2;
+yHalo.position.y = 0.08;
+yajnaGroup.add(yHalo);
 root.add(yajnaGroup);
 
-/* ---------- Naimisharanya Shrine + 3 Homa Braziers ---------- */
+/* ---------- Naimisharanya Shrine + Flames seated inside CC0 firepit.glb braziers ---------- */
 const shrineGroup = new Group();
 shrineGroup.position.set(-5.8, landHeight(-5.8, -16.8), -16.8);
-const shrineAltar = new Mesh(new CylinderGeometry(1.5, 1.8, 0.28, 8), toonMat("#7c725e"));
+const shrineAltar = new Mesh(new CylinderGeometry(1.5, 1.85, 0.28, 8), toonMat("#8c7f67"));
 shrineAltar.position.y = 0.14;
 shrineAltar.receiveShadow = true;
-addOutline(shrineAltar, 1.03);
+addOutline(shrineAltar, 1.02);
 shrineGroup.add(shrineAltar);
 const shrineRing = new Mesh(new TorusGeometry(1.25, 0.045, 6, 24), toonMat("#d4b16a"));
 shrineRing.rotation.x = Math.PI / 2;
@@ -176,19 +178,10 @@ export const brazierMeshes = new Map<string, { group: Group; flame: Mesh; mat: M
 for (const b of PUZZLE_BRAZIERS) {
     const g = new Group();
     g.position.set(b.x, landHeight(b.x, b.z), b.z);
-    const stand = new Mesh(new CylinderGeometry(0.38, 0.5, 0.72, 6), toonMat("#5f5a50"));
-    stand.position.y = 0.36;
-    stand.castShadow = true;
-    addOutline(stand, 1.04);
-    g.add(stand);
-    const rim = new Mesh(new TorusGeometry(0.38, 0.04, 6, 12), toonMat("#c98e3b"));
-    rim.rotation.x = Math.PI / 2;
-    rim.position.y = 0.73;
-    g.add(rim);
     const mat = new MeshBasicMaterial({ color: "#5c6d7d" });
-    const flame = new Mesh(new OctahedronGeometry(0.24, 0), mat);
-    flame.scale.set(0.85, 1.5, 0.85);
-    flame.position.y = 1.05;
+    const flame = new Mesh(new OctahedronGeometry(0.22, 0), mat);
+    flame.scale.set(0.85, 1.55, 0.85);
+    flame.position.y = 0.78;
     g.add(flame);
     root.add(g);
     brazierMeshes.set(b.id, { group: g, flame, mat });
@@ -289,7 +282,7 @@ export function updateWorldProps(
     yakshaGroup.visible = !prologueDone;
     if (!prologueDone) {
         if (yakshaRig) {
-            yakshaRig.mixer.update(dt);
+            yakshaRig.mixer.update(dt * 0.9);
         } else {
             yakshaBody.position.y = 1.85 + Math.sin(elapsed * 2.4) * 0.12;
             yakshaBody.rotation.y = elapsed * 0.9;
@@ -303,7 +296,7 @@ export function updateWorldProps(
     umaGroup.visible = prologueDone || kenaActive;
     if (umaGroup.visible) {
         if (umaRig) {
-            umaRig.mixer.update(dt);
+            umaRig.mixer.update(dt * 0.85);
         } else {
             umaLotusOrb.rotation.y = elapsed * 1.6;
             umaLotusOrb.position.y = 1.15 + Math.sin(elapsed * 2.2) * 0.08;

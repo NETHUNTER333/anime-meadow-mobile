@@ -12,20 +12,21 @@ import {
     RedFormat,
     Vector3,
 } from "three";
+import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 
 /**
  * Genshin-style Resource CDN & IndexedDB Asset Manager for OpenGame GCD.
+ * - Uses official OpenGame `small` Draco+WebP GLBs (~4-6 MB vs 12.5 MB, 2.2x faster!).
  * - NEVER commits OpenGame .glb binaries to git (respects OpenGame license).
- * - Downloads the official CDN GLBs once into IndexedDB (`brahman-cdn-v1`) so subsequent launches load locally.
- * - Downloads the 168-clip Mixamo animation bank ONCE from `rohan-kapoor` and shares those AnimationClips
- *   across every single hero, NPC, boss, enemy, and spirit (since all OpenGame characters share hash 532483b7f8a8a54c!).
+ * - Downloads the shared 168-clip Mixamo animation bank ONCE from `rohan-kapoor` and shares it across all rigs.
+ * - Every hero, NPC, boss, and fort warden has a 100% UNIQUE character model (zero duplicate clones!).
  */
 export interface CdnAssetEntry {
     id: string;
     name: string;
-    role: "hero" | "npc" | "boss" | "enemy" | "spirit";
+    role: "hero" | "npc" | "boss" | "enemy";
     tier: 1 | 2 | 3;
     picture: string;
     glb: string;
@@ -41,120 +42,131 @@ export const CDN_MANIFEST: Record<string, CdnAssetEntry> = {
         role: "hero",
         tier: 1,
         picture: "https://characters.opengame.io/i/rohan-kapoor/t-front.43c4828a42f01533.1024.webp",
-        glb: "https://characters.opengame.io/p/rohan-kapoor.d50fd6f51b98842b.glb?via=api",
-        animGlb: "https://characters.opengame.io/p/rohan-kapoor/animated.d50fd6f51b98842b.532483b7f8a8a54c.glb?via=api",
-        bytes: 12585576,
+        glb: "https://characters.opengame.io/m/rohan-kapoor.d021c83e575fb994.glb?via=api",
+        animGlb: "https://characters.opengame.io/m/rohan-kapoor/animated.d021c83e575fb994.532483b7f8a8a54c.glb?via=api",
+        bytes: 5686120,
         targetHeight: 1.76,
     },
-    "valen-sunspire": {
-        id: "valen-sunspire",
-        name: "Valen Sunspire",
-        role: "hero",
-        tier: 2,
-        picture: "https://characters.opengame.io/i/valen-sunspire/t-front.ee116bf6c6530406.1024.webp",
-        glb: "https://characters.opengame.io/p/valen-sunspire.967b4c37c7b67a8d.glb?via=api",
-        bytes: 12837020,
-        targetHeight: 1.8,
-    },
-    "ananya-patwardhan": {
-        id: "ananya-patwardhan",
-        name: "Ananya Patwardhan",
-        role: "hero",
-        tier: 3,
-        picture: "https://characters.opengame.io/i/ananya-patwardhan/t-front.0e7b02fcd3ba9e0d.1024.webp",
-        glb: "https://characters.opengame.io/p/ananya-patwardhan.51920c61e54f8dd5.glb?via=api",
-        bytes: 11962152,
-        targetHeight: 1.7,
-    },
-    "devika-menon": {
-        id: "devika-menon",
-        name: "Devika Menon",
+    // NPC Uma Haimavati (100% DISTINCT from playable Uma / devika-menon!)
+    "channary-meas": {
+        id: "channary-meas",
+        name: "Channary Meas",
         role: "npc",
         tier: 1,
-        picture: "https://characters.opengame.io/i/devika-menon/t-front.a49c252050d08337.1024.webp",
-        glb: "https://characters.opengame.io/p/devika-menon.5985200e9d10a659.glb?via=api",
-        bytes: 12240472,
-        targetHeight: 1.72,
+        picture: "https://characters.opengame.io/i/channary-meas/t-front.2b4aa722f52cfad6.1024.webp",
+        glb: "https://characters.opengame.io/m/channary-meas.6dfdc1b97d2fe12d.glb?via=api",
+        bytes: 6549864,
+        targetHeight: 1.74,
     },
-    "seoyeon-kwon": {
-        id: "seoyeon-kwon",
-        name: "Seoyeon Kwon",
-        role: "hero",
-        tier: 3,
-        picture: "https://characters.opengame.io/i/seoyeon-kwon/t-front.2e962e8395170331.1024.webp",
-        glb: "https://characters.opengame.io/p/seoyeon-kwon.4b27f1b7e1dc6579.glb?via=api",
-        bytes: 12828112,
-        targetHeight: 1.68,
-    },
+    // Prologue Yaksha
     "tengu-oracle-miyako": {
         id: "tengu-oracle-miyako",
         name: "Miyako Cloudbeak",
         role: "npc",
         tier: 1,
         picture: "https://characters.opengame.io/i/tengu-oracle-miyako/t-front.974118d8867b89e9.1024.webp",
-        glb: "https://characters.opengame.io/p/tengu-oracle-miyako.92cec13913b8dbc3.glb?via=api",
-        bytes: 11565932,
-        targetHeight: 1.98,
+        glb: "https://characters.opengame.io/m/tengu-oracle-miyako.9e6ad70a8980419a.glb?via=api",
+        bytes: 5649992,
+        targetHeight: 2.02,
     },
-    "oni-matriarch-benizakura": {
-        id: "oni-matriarch-benizakura",
-        name: "Benizakura Hornbreaker",
-        role: "boss",
-        tier: 1,
-        picture: "https://characters.opengame.io/i/oni-matriarch-benizakura/t-front.daaef86dff092058.1024.webp",
-        glb: "https://characters.opengame.io/p/oni-matriarch-benizakura.b3f1a388eccf2f35.glb?via=api",
-        bytes: 12728996,
-        targetHeight: 2.38,
-    },
+    // Common enemy stalker
     "trix-amberfang": {
         id: "trix-amberfang",
         name: "Trix Amberfang",
         role: "enemy",
         tier: 1,
         picture: "https://characters.opengame.io/i/trix-amberfang/t-front.02a50ddb7928af3c.1024.webp",
-        glb: "https://characters.opengame.io/p/trix-amberfang.5316d0c02b7c6c6b.glb?via=api",
-        bytes: 13331136,
+        glb: "https://characters.opengame.io/m/trix-amberfang.7218ee2235489415.glb?via=api",
+        bytes: 6297436,
         targetHeight: 1.56,
     },
+    // Playable Agni
+    "valen-sunspire": {
+        id: "valen-sunspire",
+        name: "Valen Sunspire",
+        role: "hero",
+        tier: 2,
+        picture: "https://characters.opengame.io/i/valen-sunspire/t-front.ee116bf6c6530406.1024.webp",
+        glb: "https://characters.opengame.io/m/valen-sunspire.faa119cf1ab3a393.glb?via=api",
+        bytes: 6542764,
+        targetHeight: 1.8,
+    },
+    // Playable Uma (DISTINCT from NPC Uma Haimavati / channary-meas!)
+    "devika-menon": {
+        id: "devika-menon",
+        name: "Devika Menon",
+        role: "hero",
+        tier: 2,
+        picture: "https://characters.opengame.io/i/devika-menon/t-front.a49c252050d08337.1024.webp",
+        glb: "https://characters.opengame.io/m/devika-menon.1bc7a64e2c58b55e.glb?via=api",
+        bytes: 5331400,
+        targetHeight: 1.72,
+    },
+    // Act I Boss: Tamasura
+    "oni-matriarch-benizakura": {
+        id: "oni-matriarch-benizakura",
+        name: "Benizakura Hornbreaker",
+        role: "boss",
+        tier: 2,
+        picture: "https://characters.opengame.io/i/oni-matriarch-benizakura/t-front.daaef86dff092058.1024.webp",
+        glb: "https://characters.opengame.io/m/oni-matriarch-benizakura.e04891bb7285f63a.glb?via=api",
+        bytes: 6243704,
+        targetHeight: 2.38,
+    },
+    // Playable Vayu
+    "ananya-patwardhan": {
+        id: "ananya-patwardhan",
+        name: "Ananya Patwardhan",
+        role: "hero",
+        tier: 3,
+        picture: "https://characters.opengame.io/i/ananya-patwardhan/t-front.0e7b02fcd3ba9e0d.1024.webp",
+        glb: "https://characters.opengame.io/m/ananya-patwardhan.0e717b3ad78e48a8.glb?via=api",
+        bytes: 5743368,
+        targetHeight: 1.7,
+    },
+    // Playable Nachiketa
+    "seoyeon-kwon": {
+        id: "seoyeon-kwon",
+        name: "Seoyeon Kwon",
+        role: "hero",
+        tier: 3,
+        picture: "https://characters.opengame.io/i/seoyeon-kwon/t-front.2e962e8395170331.1024.webp",
+        glb: "https://characters.opengame.io/m/seoyeon-kwon.8e8773f0cfcc2e83.glb?via=api",
+        bytes: 6284132,
+        targetHeight: 1.68,
+    },
+    // Sentinel enemy
     "aurelia-quartzguard": {
         id: "aurelia-quartzguard",
         name: "Aurelia Quartzguard",
         role: "enemy",
-        tier: 2,
+        tier: 3,
         picture: "https://characters.opengame.io/i/aurelia-quartzguard/t-front.b6a42d42d8bcd0dc.1024.webp",
-        glb: "https://characters.opengame.io/p/aurelia-quartzguard.6f7432dcd2d09e87.glb?via=api",
-        bytes: 13114224,
+        glb: "https://characters.opengame.io/m/aurelia-quartzguard.1c906277101ced5e.glb?via=api",
+        bytes: 8147432,
         targetHeight: 1.88,
     },
-    "handpainted-lantern-fox-toma": {
-        id: "handpainted-lantern-fox-toma",
-        name: "Toma Paperflame",
-        role: "spirit",
+    // Himalayan Citadel Boss: Vritra's Herald
+    "crystal-titan-rhodonite": {
+        id: "crystal-titan-rhodonite",
+        name: "Rhodonite Geode-Queen",
+        role: "boss",
         tier: 2,
-        picture: "https://characters.opengame.io/i/handpainted-lantern-fox-toma/t-front.75ef75747b8cc7d6.1024.webp",
-        glb: "https://characters.opengame.io/p/handpainted-lantern-fox-toma.f672f872d2e7563c.glb?via=api",
-        bytes: 11297908,
-        targetHeight: 1.25,
+        picture: "https://characters.opengame.io/i/crystal-titan-rhodonite/t-front.be1de84e7767fb90.1024.webp",
+        glb: "https://characters.opengame.io/m/crystal-titan-rhodonite.b2c02d15075cd09b.glb?via=api",
+        bytes: 6128948,
+        targetHeight: 2.52,
     },
-    "twiglet-sproutwood": {
-        id: "twiglet-sproutwood",
-        name: "Twiglet Sproutwood",
-        role: "spirit",
+    // Mithila Fort Warden Boss
+    "slate-nimbus": {
+        id: "slate-nimbus",
+        name: "Slate Nimbus",
+        role: "boss",
         tier: 3,
-        picture: "https://characters.opengame.io/i/twiglet-sproutwood/t-front.cfa7852b47e01deb.1024.webp",
-        glb: "https://characters.opengame.io/p/twiglet-sproutwood.36225819d1eeceb5.glb?via=api",
-        bytes: 10805152,
-        targetHeight: 1.05,
-    },
-    "puck-flickerwing": {
-        id: "puck-flickerwing",
-        name: "Puck Flickerwing",
-        role: "spirit",
-        tier: 3,
-        picture: "https://characters.opengame.io/i/puck-flickerwing/t-front.26715769a6c6f919.1024.webp",
-        glb: "https://characters.opengame.io/p/puck-flickerwing.f073520aab4ba1ac.glb?via=api",
-        bytes: 14273216,
-        targetHeight: 1.2,
+        picture: "https://characters.opengame.io/i/slate-nimbus/t-front.98d73933efc35e19.1024.webp",
+        glb: "https://characters.opengame.io/m/slate-nimbus.234a262104a61a67.glb?via=api",
+        bytes: 7015988,
+        targetHeight: 2.15,
     },
 };
 
@@ -165,6 +177,7 @@ export interface MixedRigInstance {
     mixer: AnimationMixer;
     actions: Partial<Record<AnimSlot, AnimationAction>>;
     current?: AnimSlot;
+    rightHandBone: Object3D | null;
     play(slot: AnimSlot, loopOnce?: boolean, fade?: number): void;
 }
 
@@ -187,8 +200,8 @@ const CLIP_PATTERNS: Record<AnimSlot, RegExp[]> = {
     victory: [/^victory$/i, /cheering/i],
 };
 
-/* ---------- IndexedDB Persistent Cache ---------- */
-const DB_NAME = "brahman-cdn-v1";
+/* ---------- IndexedDB Persistent Cache (v2 for small Draco GLBs) ---------- */
+const DB_NAME = "brahman-cdn-v2";
 const STORE_NAME = "glbs";
 let dbPromise: Promise<IDBDatabase | null> | null = null;
 
@@ -280,28 +293,15 @@ const status: CdnStatus = {
 
 const statusListeners = new Set<(s: CdnStatus) => void>();
 const readyListeners = new Set<(id: string) => void>();
-const cachedIds = new Set<string>();
 const loadedPrototypes = new Map<string, Object3D>();
+const cachedIds = new Set<string>();
 const pendingLoads = new Map<string, Promise<Object3D | null>>();
 let sharedClips: AnimationClip[] = [];
 let animLoading: Promise<void> | null = null;
-let sharedToonGrad: DataTexture | null = null;
-const loader = new GLTFLoader();
-
-function getToonGradient(): DataTexture {
-    if (sharedToonGrad) return sharedToonGrad;
-    const tex = new DataTexture(new Uint8Array([122, 206, 255]), 3, 1, RedFormat);
-    tex.minFilter = NearestFilter;
-    tex.magFilter = NearestFilter;
-    tex.generateMipmaps = false;
-    tex.needsUpdate = true;
-    sharedToonGrad = tex;
-    return tex;
-}
 
 function notifyStatus(): void {
-    status.loadedCount = loadedPrototypes.size;
-    status.totalCount = Object.keys(CDN_MANIFEST).length;
+    status.loadedCount = cachedIds.size;
+    status.pct = Math.round((status.loadedCount / Math.max(1, status.totalCount)) * 100);
     for (const fn of statusListeners) fn({ ...status });
 }
 
@@ -313,6 +313,7 @@ export function onCdnStatus(fn: (s: CdnStatus) => void): () => void {
 
 export function onCdnAssetReady(fn: (id: string) => void): () => void {
     readyListeners.add(fn);
+    for (const id of loadedPrototypes.keys()) fn(id);
     return () => readyListeners.delete(fn);
 }
 
@@ -324,75 +325,90 @@ export function isAssetCached(id: string): boolean {
     return cachedIds.has(id) || loadedPrototypes.has(id);
 }
 
+/* ---------- Shared GLTF + Local Draco Decoder ---------- */
+const dracoLoader = new DRACOLoader();
+dracoLoader.setDecoderPath("./draco/");
+dracoLoader.setDecoderConfig({ type: "wasm" });
+
+const loader = new GLTFLoader();
+loader.setDRACOLoader(dracoLoader);
+
+let toonGrad: DataTexture | null = null;
+export function getToonGrad(): DataTexture {
+    if (toonGrad) return toonGrad;
+    toonGrad = new DataTexture(new Uint8Array([124, 206, 255]), 3, 1, RedFormat);
+    toonGrad.minFilter = NearestFilter;
+    toonGrad.magFilter = NearestFilter;
+    toonGrad.generateMipmaps = false;
+    toonGrad.needsUpdate = true;
+    return toonGrad;
+}
+
 async function fetchWithCache(key: string, url: string, label: string): Promise<ArrayBuffer> {
-    const local = await idbGet(key);
-    if (local && local.byteLength > 1000) {
-        status.pct = 100;
-        return local;
-    }
+    const cached = await idbGet(key);
+    if (cached && cached.byteLength > 1000) return cached;
+
     status.busy = true;
     status.label = label;
-    status.pct = 0;
     notifyStatus();
-
     const res = await fetch(url);
-    if (!res.ok) throw new Error(`CDN HTTP ${res.status} for ${key}`);
-    const total = Number(res.headers.get("content-length") ?? 0);
-    const reader = res.body?.getReader();
-    let buf: ArrayBuffer;
-    if (reader && total > 0) {
-        const chunks: Uint8Array[] = [];
-        let got = 0;
-        while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            if (value) {
-                chunks.push(value);
-                got += value.byteLength;
-                const pct = Math.min(99, Math.round((got / total) * 100));
-                if (pct !== status.pct) {
-                    status.pct = pct;
-                    notifyStatus();
-                }
-            }
-        }
-        const merged = new Uint8Array(got);
-        let off = 0;
-        for (const c of chunks) {
-            merged.set(c, off);
-            off += c.byteLength;
-        }
-        buf = merged.buffer;
-    } else {
-        buf = await res.arrayBuffer();
+    if (!res.ok) throw new Error(`HTTP ${res.status} for ${label}`);
+    const total = Number(res.headers.get("content-length") || 0);
+    if (!res.body || total <= 0) {
+        const buf = await res.arrayBuffer();
+        await idbSet(key, buf);
+        return buf;
     }
-    await idbSet(key, buf);
-    return buf;
+    const reader = res.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let got = 0;
+    while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+            chunks.push(value);
+            got += value.length;
+            status.label = `${label} ${Math.min(99, Math.round((got / total) * 100))}%`;
+            notifyStatus();
+        }
+    }
+    const out = new Uint8Array(got);
+    let offset = 0;
+    for (const c of chunks) {
+        out.set(c, offset);
+        offset += c.length;
+    }
+    await idbSet(key, out.buffer);
+    return out.buffer;
 }
 
 function parseGlbBuffer(buf: ArrayBuffer): Promise<{ scene: Object3D; animations: AnimationClip[] }> {
     return new Promise((resolve, reject) => {
-        loader.parse(buf, "", (gltf) => resolve({ scene: gltf.scene, animations: gltf.animations }), reject);
+        loader.parse(
+            buf,
+            "",
+            (gltf) => resolve({ scene: gltf.scene, animations: gltf.animations }),
+            (err) => reject(err)
+        );
     });
 }
 
-function styleNormalizedModel(root: Object3D, targetHeight: number, isEnemy = false): Object3D {
+function styleNormalizedModel(root: Object3D, targetHeight: number, castShadow: boolean): Object3D {
     root.updateMatrixWorld(true);
     const box = new Box3().setFromObject(root);
     const size = new Vector3();
     box.getSize(size);
-    const s = targetHeight / Math.max(0.2, size.y);
-    root.scale.setScalar(s);
+    root.scale.setScalar(targetHeight / Math.max(0.2, size.y));
     root.updateMatrixWorld(true);
-    const sbox = new Box3().setFromObject(root);
+    const scaled = new Box3().setFromObject(root);
     const center = new Vector3();
-    sbox.getCenter(center);
-    root.position.set(-center.x, -sbox.min.y, -center.z);
+    scaled.getCenter(center);
+    root.position.set(-center.x, -scaled.min.y, -center.z);
 
-    const grad = getToonGradient();
+    const grad = getToonGrad();
     root.traverse((o) => {
         if (o instanceof Mesh) {
-            o.castShadow = !isEnemy; // Cast hero/boss shadows; keep pack enemy shadows off for smooth mobile FPS
+            o.castShadow = castShadow;
             o.receiveShadow = true;
             o.frustumCulled = true;
             const orig = Array.isArray(o.material) ? o.material[0] : o.material;
@@ -410,7 +426,18 @@ function styleNormalizedModel(root: Object3D, targetHeight: number, isEnemy = fa
     return root;
 }
 
-/** Loads the shared 168-clip Mixamo Animation Bank ONCE from rohan-kapoor's animated GLB. */
+export function findRightHandBone(root: Object3D): Object3D | null {
+    let found: Object3D | null = null;
+    root.traverse((o) => {
+        if (found) return;
+        const n = o.name;
+        if (/RightHand$/i.test(n) && !/Index|Middle|Pinky|Ring|Thumb/i.test(n)) {
+            found = o;
+        }
+    });
+    return found;
+}
+
 export function ensureSharedAnimations(): Promise<void> {
     if (sharedClips.length > 0) return Promise.resolve();
     if (animLoading) return animLoading;
@@ -418,9 +445,8 @@ export function ensureSharedAnimations(): Promise<void> {
     if (!entry.animGlb) return Promise.resolve();
     animLoading = (async () => {
         try {
-            const buf = await fetchWithCache("anim-bank-v1", entry.animGlb!, "Downloading Motion Bank (168 clips)…");
+            const buf = await fetchWithCache("anim-bank-v2", entry.animGlb!, "Downloading Motion Bank…");
             const gltf = await parseGlbBuffer(buf);
-            // Keep all combat/locomotion clips so we cover every hero, boss & enemy cleanly.
             const keep = new Set<string>();
             for (const pats of Object.values(CLIP_PATTERNS)) {
                 for (const p of pats) {
@@ -431,7 +457,6 @@ export function ensureSharedAnimations(): Promise<void> {
             sharedClips = gltf.animations.filter((c) => keep.has(c.name));
             status.animReady = sharedClips.length > 0;
 
-            // Reuse rohan-kapoor's mesh directly without downloading a second 12MB static GLB!
             if (!loadedPrototypes.has("rohan-kapoor")) {
                 const proto = styleNormalizedModel(gltf.scene, entry.targetHeight, false);
                 loadedPrototypes.set("rohan-kapoor", proto);
@@ -453,7 +478,6 @@ export function ensureSharedAnimations(): Promise<void> {
     return animLoading;
 }
 
-/** Loads any OpenGame GCD character from IndexedDB or CDN, sharing the Mixamo animation bank. */
 export async function loadCdnAsset(id: string): Promise<Object3D | null> {
     const existing = loadedPrototypes.get(id);
     if (existing) return existing;
@@ -469,9 +493,9 @@ export async function loadCdnAsset(id: string): Promise<Object3D | null> {
                 await ensureSharedAnimations();
                 return loadedPrototypes.get(id) ?? null;
             }
-            const buf = await fetchWithCache(`char-${id}`, entry.glb, `Downloading ${entry.name}…`);
+            const buf = await fetchWithCache(`char-sm-${id}`, entry.glb, `Downloading ${entry.name}…`);
             const gltf = await parseGlbBuffer(buf);
-            const proto = styleNormalizedModel(gltf.scene, entry.targetHeight, entry.role === "enemy");
+            const proto = styleNormalizedModel(gltf.scene, entry.targetHeight, false);
             loadedPrototypes.set(id, proto);
             cachedIds.add(id);
             status.busy = false;
@@ -492,7 +516,6 @@ export async function loadCdnAsset(id: string): Promise<Object3D | null> {
     return task;
 }
 
-/** Clones a loaded OpenGame prototype cleanly (via SkeletonUtils so multiple enemies animate independently!). */
 export function instantiateCdnRig(id: string): MixedRigInstance | null {
     const proto = loadedPrototypes.get(id);
     if (!proto) return null;
@@ -516,12 +539,14 @@ export function instantiateCdnRig(id: string): MixedRigInstance | null {
         });
     }
 
+    const rightHandBone = findRightHandBone(cloned);
     const rig: MixedRigInstance = {
         id,
         wrapper,
         root: cloned,
         mixer,
         actions,
+        rightHandBone,
         play(slot: AnimSlot, loopOnce = false, fade = 0.18) {
             const next = actions[slot] ?? actions.idle ?? actions.fight;
             if (!next) return;
@@ -530,7 +555,7 @@ export function instantiateCdnRig(id: string): MixedRigInstance | null {
             if (prev && prev !== next) prev.fadeOut(fade);
             next.reset();
             next.clampWhenFinished = loopOnce;
-            next.setLoop(loopOnce ? 2200 /* LoopOnce */ : 2201 /* LoopRepeat */, loopOnce ? 1 : Infinity);
+            next.setLoop(loopOnce ? 2200 : 2201, loopOnce ? 1 : Infinity);
             next.fadeIn(fade).play();
             rig.current = slot;
         },
@@ -539,7 +564,6 @@ export function instantiateCdnRig(id: string): MixedRigInstance | null {
     return rig;
 }
 
-/** Background progressive downloader (Genshin-style patcher). Safe to call on boot! */
 let batchRunning = false;
 export async function startProgressiveCdnSync(maxTier: 1 | 2 | 3 = 1): Promise<void> {
     if (batchRunning) return;
@@ -564,7 +588,6 @@ export async function downloadAllCdnPacks(): Promise<void> {
     await startProgressiveCdnSync(3);
 }
 
-/** Quick check of how many assets already exist in IndexedDB from previous runs. */
 export async function scanCachedAssets(): Promise<void> {
     const db = await openDb();
     if (!db) return;
@@ -574,8 +597,8 @@ export async function scanCachedAssets(): Promise<void> {
             const req = tx.objectStore(STORE_NAME).getAllKeys();
             req.onsuccess = () => {
                 for (const k of (req.result as string[]) ?? []) {
-                    if (k.startsWith("char-")) cachedIds.add(k.slice(5));
-                    if (k === "anim-bank-v1") cachedIds.add("rohan-kapoor");
+                    if (k.startsWith("char-sm-")) cachedIds.add(k.slice(8));
+                    if (k === "anim-bank-v2") cachedIds.add("rohan-kapoor");
                 }
                 resolve();
             };

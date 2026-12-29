@@ -27,7 +27,9 @@ import {
     setShieldVisual,
     setSpeedBuffMul,
     spawnBurst,
+    triggerLeap,
 } from "../pilot/actor";
+import { settings } from "../settings";
 import { instantiateCdnRig, onCdnAssetReady, type MixedRigInstance } from "./asset-cdn";
 import { BHUTAS, resolveSamyoga, type Bhuta } from "./elements";
 import {
@@ -58,7 +60,7 @@ export interface Enemy {
     id: string;
     campId: string;
     name: string;
-    kind: "stalker" | "sentinel" | "shade" | "boss";
+    kind: "stalker" | "sentinel" | "shade" | "boss" | "titan" | "warden";
     cdnId: string;
     rig: MixedRigInstance | null;
     fallback: Group;
@@ -71,6 +73,7 @@ export interface Enemy {
     maxHp: number;
     aura: Bhuta | null;
     auraTimer: number;
+    freezeTimer: number;
     atkTimer: number;
     hitFlash: number;
     alive: boolean;
@@ -94,7 +97,7 @@ export interface FloatingPop {
 /* ---------- Active Field VFX ---------- */
 interface FieldFx {
     mesh: Group;
-    kind: "slash" | "mandala" | "tornado" | "storm" | "serpents" | "chariot" | "altar" | "pulse";
+    kind: "slash" | "mandala" | "tornado" | "storm" | "serpents" | "chariot" | "altar" | "pulse" | "arrow";
     life: number;
     maxLife: number;
     x: number;
@@ -165,17 +168,39 @@ function spawnPop(x: number, y: number, z: number, text: string, color: string, 
     if (floatingPops.length > 36) floatingPops.shift();
 }
 
+function isBossKind(kind: Enemy["kind"]): boolean {
+    return kind === "boss" || kind === "titan" || kind === "warden";
+}
+
 function cdnIdForEnemyKind(kind: Enemy["kind"]): string {
     if (kind === "boss") return "oni-matriarch-benizakura";
+    if (kind === "titan") return "crystal-titan-rhodonite";
+    if (kind === "warden") return "slate-nimbus";
     if (kind === "sentinel") return "aurelia-quartzguard";
     return "trix-amberfang";
+}
+
+export function getActiveBossInfo(): { name: string; hp: number; maxHp: number; element: Bhuta | null; title: string } | null {
+    for (const e of enemies) {
+        if (!e.alive || !isBossKind(e.kind)) continue;
+        if (Math.hypot(e.x - pilotPos.x, e.z - pilotPos.z) < 26) {
+            const title =
+                e.kind === "titan"
+                    ? "Himalayan Frost Herald"
+                    : e.kind === "warden"
+                      ? "Citadel Warden of Mithila"
+                      : "Weaver of Illusions";
+            return { name: e.name, hp: Math.max(0, e.hp), maxHp: e.maxHp, element: e.aura, title };
+        }
+    }
+    return null;
 }
 
 function attachEnemyRig(e: Enemy): void {
     if (e.rig) return;
     const r = instantiateCdnRig(e.cdnId);
     if (!r) return;
-    r.play(e.kind === "boss" ? "roar" : "fight");
+    r.play(isBossKind(e.kind) ? "roar" : "fight");
     e.mesh.add(r.wrapper);
     e.fallback.visible = false;
     e.rig = r;
@@ -185,7 +210,7 @@ onCdnAssetReady((id) => {
     for (const e of enemies) {
         if (e.alive && e.cdnId === id && !e.rig) {
             attachEnemyRig(e);
-            spawnBurst(e.x, e.z, e.kind === "boss" ? "#d473ff" : "#ff8c42", 18, 1.0);
+            spawnBurst(e.x, e.z, isBossKind(e.kind) ? "#d473ff" : "#ff8c42", 16, 1.0);
         }
     }
 });
@@ -203,7 +228,7 @@ function buildEnemies(): void {
             const ey = landHeight(ex, ez);
             g.position.set(ex, ey, ez);
 
-            const isBoss = def.kind === "boss";
+            const isBoss = isBossKind(def.kind);
             const scale = isBoss ? 1.48 : def.kind === "sentinel" ? 1.15 : 0.92;
             const auraHex = def.element ? BHUTAS[def.element].color : "#b782ff";
 
@@ -255,6 +280,7 @@ function buildEnemies(): void {
                 maxHp: def.maxHp,
                 aura: def.element,
                 auraTimer: def.element ? 999 : 0,
+                freezeTimer: 0,
                 atkTimer: 1.5 + Math.random() * 1.5,
                 hitFlash: 0,
                 alive: true,
@@ -546,9 +572,59 @@ export function performSkill(): void {
         fxRoot.add(g);
         fieldFx.push({ mesh: g, kind: "altar", life: 4.5, maxLife: 4.5, x: g.position.x, z: g.position.z, tickTimer: 0.6, element: "agni", radius: 3.4 });
     } else if (hero.id === "uma") {
-        heroHpMap[hero.id] = Math.min(hero.hp, (heroHpMap[hero.id] ?? hero.hp) + 2200);
-        spawnPop(pilotPos.x, pilotPos.y + 2.1, pilotPos.z, "+2200 HP", "#8ff5ac", true);
-    } else if (hero.id === "vayu" || hero.id === "seeker") {
+        // Party-wide Himalayan Mist heal + Lotus Crystal chill/slow
+        for (const k of Object.keys(heroHpMap)) {
+            const maxH = k === "uma" ? 14600 : 12400;
+            heroHpMap[k] = Math.min(maxH, (heroHpMap[k] ?? maxH) + 2600);
+        }
+        spawnPop(pilotPos.x, pilotPos.y + 2.1, pilotPos.z, "+2600 PARTY HP", "#8ff5d4", true);
+        for (const e of enemies) {
+            if (!e.alive) continue;
+            if (Math.hypot(e.x - sx, e.z - sz) <= 6.2) e.freezeTimer = Math.max(e.freezeTimer, 2.4);
+        }
+    } else if (hero.id === "vayu") {
+        // Distinct Wind-Leap superpower! Launches Vayu airborne and pulls foes beneath!
+        triggerLeap(7.4);
+        for (const e of enemies) {
+            if (!e.alive) continue;
+            const d = Math.hypot(e.x - pilotPos.x, e.z - pilotPos.z);
+            if (d < 8.5 && d > 0.6) {
+                e.x = pilotPos.x + ((e.x - pilotPos.x) / d) * 1.9;
+                e.z = pilotPos.z + ((e.z - pilotPos.z) / d) * 1.9;
+            }
+        }
+    } else if (hero.id === "nachiketa") {
+        // Fires 3 real flying piercing spirit arrows forward!
+        for (const spread of [-0.22, 0, 0.22]) {
+            const ang = yaw + spread;
+            const g = new Group();
+            const shaft = new Mesh(
+                new CylinderGeometry(0.055, 0.14, 1.35, 6),
+                new MeshBasicMaterial({ color: "#c99cff", blending: AdditiveBlending, transparent: true, opacity: 0.92 })
+            );
+            shaft.rotation.x = Math.PI / 2;
+            shaft.position.y = 1.08;
+            g.add(shaft);
+            g.rotation.y = ang;
+            g.position.set(pilotPos.x, pilotPos.y, pilotPos.z);
+            fxRoot.add(g);
+            fieldFx.push({
+                mesh: g,
+                kind: "arrow",
+                life: 1.35,
+                maxLife: 1.35,
+                x: pilotPos.x,
+                z: pilotPos.z,
+                vx: Math.sin(ang) * 16.5,
+                vz: Math.cos(ang) * 16.5,
+                element: "akasha",
+                radius: 2.2,
+                tickTimer: 0.08,
+            });
+        }
+    } else {
+        // Jijnasu Gale Step dash + vortex pull
+        impulseDash(fx, fz, 10.5, 0.18);
         for (const e of enemies) {
             if (!e.alive) continue;
             const d = Math.hypot(e.x - pilotPos.x, e.z - pilotPos.z);
@@ -600,10 +676,10 @@ export function performAstra(): void {
         y: pilotPos.y,
         z: pilotPos.z,
         anchor: "hit",
-        scale: 1.95,
+        scale: 1.65,
         speed: 0.78,
-        brightness: 1.48,
-        yOffset: 1.15,
+        brightness: 1.32,
+        yOffset: 1.05,
     });
     spawnBurst(pilotPos.x, pilotPos.z, BHUTAS[el].color, 44, 1.3);
     checkYakshaAndWorldObjects(pilotPos.x, pilotPos.z, 7.5, baseDmg, el);
@@ -629,7 +705,7 @@ export function performAstra(): void {
         const yaw = getPilotYaw();
         g.position.set(pilotPos.x + Math.sin(yaw) * 3.5, pilotPos.y, pilotPos.z + Math.cos(yaw) * 3.5);
         fxRoot.add(g);
-        fieldFx.push({ mesh: g, kind: "tornado", life: 6.5, maxLife: 6.5, x: g.position.x, z: g.position.z, tickTimer: 0.55, element: "vayu", radius: 6.8 });
+        fieldFx.push({ mesh: g, kind: "tornado", life: 6.5, maxLife: 6.5, x: g.position.x, z: g.position.z, tickTimer: 0.55, element: "vayu", radius: 7.2 });
     } else if (hero.id === "uma") {
         combatState.emBuffTimer = 9.0;
         const g = new Group();
@@ -643,7 +719,12 @@ export function performAstra(): void {
         g.add(inner);
         g.position.set(pilotPos.x, pilotPos.y, pilotPos.z);
         fxRoot.add(g);
-        fieldFx.push({ mesh: g, kind: "mandala", life: 8.5, maxLife: 8.5, x: g.position.x, z: g.position.z, tickTimer: 0.75, element: "apas", radius: 5.5 });
+        fieldFx.push({ mesh: g, kind: "mandala", life: 8.5, maxLife: 8.5, x: g.position.x, z: g.position.z, tickTimer: 0.75, element: "apas", radius: 5.8 });
+        // Freeze nearby enemies solid!
+        for (const e of enemies) {
+            if (!e.alive) continue;
+            if (Math.hypot(e.x - pilotPos.x, e.z - pilotPos.z) <= 8.5) e.freezeTimer = Math.max(e.freezeTimer, 4.5);
+        }
     } else if (hero.id === "nachiketa") {
         const g = new Group();
         const deck = new Mesh(new RingGeometry(0.5, 1.35, 8), new MeshBasicMaterial({ color: "#b782ff", side: DoubleSide, transparent: true, opacity: 0.75, blending: AdditiveBlending }));
@@ -653,8 +734,11 @@ export function performAstra(): void {
         const yaw = getPilotYaw();
         g.position.set(pilotPos.x, pilotPos.y, pilotPos.z);
         fxRoot.add(g);
-        fieldFx.push({ mesh: g, kind: "chariot", life: 2.2, maxLife: 2.2, x: pilotPos.x, z: pilotPos.z, vx: Math.sin(yaw) * 11, vz: Math.cos(yaw) * 11, tickTimer: 0.25, element: "akasha", radius: 3.4 });
+        fieldFx.push({ mesh: g, kind: "chariot", life: 2.6, maxLife: 2.6, x: pilotPos.x, z: pilotPos.z, vx: Math.sin(yaw) * 12, vz: Math.cos(yaw) * 12, tickTimer: 0.22, element: "akasha", radius: 3.8 });
     } else {
+        // Kena Pulse restores HP + emits massive golden Rta shockwave
+        heroHpMap[hero.id] = Math.min(hero.hp, (heroHpMap[hero.id] ?? hero.hp) + 1200);
+        spawnPop(pilotPos.x, pilotPos.y + 2.1, pilotPos.z, "+1200 HP", "#ffe48a", true);
         const g = new Group();
         const wave = new Mesh(new RingGeometry(0.6, 5.5, 24), new MeshBasicMaterial({ color: BHUTAS[el].color, side: DoubleSide, transparent: true, opacity: 0.75, blending: AdditiveBlending }));
         wave.rotation.x = -Math.PI / 2;
@@ -687,7 +771,10 @@ export function performDodge(dx: number, dz: number): void {
     spawnBurst(pilotPos.x, pilotPos.z, "#c8f8eb", 10, 0.5);
 }
 
+let frameTick = 0;
+
 export function updateCombat(dt: number): void {
+    frameTick += 1;
     updateSlashFx(dt);
     const maxStam = getMaxStamina();
     combatState.stamina = Math.min(maxStam, combatState.stamina + 18 * dt);
@@ -720,13 +807,15 @@ export function updateCombat(dt: number): void {
         heroEnergyMap[k] = Math.min(80, (heroEnergyMap[k] ?? 0) + 1.4 * dt);
     }
 
+    const cullDist = settings.quality === "lite" ? 28 : 44;
     let anyAggro = false;
     const hero = getActiveHero();
     for (const e of enemies) {
         if (!e.alive) continue;
+        if (e.freezeTimer > 0) e.freezeTimer = Math.max(0, e.freezeTimer - dt);
         if (e.hitFlash > 0) {
             e.hitFlash -= dt;
-            if (e.rig && e.hitFlash > 0.08) e.rig.play("hit", true, 0.08);
+            if (e.rig && e.hitFlash > 0.08 && e.freezeTimer <= 0) e.rig.play("hit", true, 0.08);
         }
         if (e.auraTimer > 0) {
             e.auraTimer -= dt;
@@ -736,19 +825,36 @@ export function updateCombat(dt: number): void {
         const dx = pilotPos.x - e.x;
         const dz = pilotPos.z - e.z;
         const d = Math.hypot(dx, dz);
+        const boss = isBossKind(e.kind);
 
         if (e.rig) {
-            e.mesh.visible = d < 36 || combatState.kenaSight;
-            if (e.mesh.visible) e.rig.mixer.update(dt);
+            e.mesh.visible = boss ? d < 52 || combatState.kenaSight : d < cullDist || combatState.kenaSight;
+            if (e.mesh.visible && e.freezeTimer <= 0) {
+                if (d < 16) {
+                    e.rig.mixer.update(dt);
+                } else if ((frameTick & 1) === 0) {
+                    e.rig.mixer.update(dt * 2);
+                }
+            }
         } else {
-            e.fallback.rotation.y += dt * 1.4;
+            e.mesh.visible = boss ? d < 64 || combatState.kenaSight : d < cullDist + 10 || combatState.kenaSight;
+            if (e.mesh.visible && e.freezeTimer <= 0) e.fallback.rotation.y += dt * 1.4;
         }
 
-        if (d < 12.5 && state.prologueDone) {
+        if (!e.mesh.visible) continue;
+
+        if (e.freezeTimer > 0) {
+            e.telegraph.visible = false;
+            e.y = landHeight(e.x, e.z);
+            e.mesh.position.set(e.x, e.y, e.z);
+            continue;
+        }
+
+        if (d < (boss ? 16.5 : 12.5) && state.prologueDone) {
             anyAggro = true;
             e.mesh.rotation.y = Math.atan2(dx, dz);
-            if (d > 2.2) {
-                const spd = e.kind === "boss" ? 2.4 : 2.1;
+            if (d > (boss ? 2.8 : 2.2)) {
+                const spd = boss ? 2.4 : 2.1;
                 e.x += (dx / d) * spd * dt;
                 e.z += (dz / d) * spd * dt;
                 if (e.rig && e.hitFlash <= 0) e.rig.play("run");
@@ -756,12 +862,13 @@ export function updateCombat(dt: number): void {
                 e.rig.play("fight");
             }
             e.atkTimer -= dt;
-            e.telegraph.visible = e.atkTimer < 0.7 && d < 3.6;
-            if (e.atkTimer <= 0 && d < 3.6) {
+            const atkReach = boss ? 4.4 : 3.6;
+            e.telegraph.visible = e.atkTimer < 0.7 && d < atkReach;
+            if (e.atkTimer <= 0 && d < atkReach) {
                 e.atkTimer = 2.4 + Math.random() * 0.9;
                 if (e.rig) e.rig.play("attack", true, 0.1);
                 if (combatState.invulnTimer <= 0) {
-                    const dmg = e.kind === "boss" ? 680 : 380;
+                    const dmg = e.kind === "titan" ? 760 : e.kind === "warden" ? 720 : e.kind === "boss" ? 680 : 380;
                     if (combatState.shieldHp > 0) {
                         combatState.shieldHp = Math.max(0, combatState.shieldHp - dmg);
                         spawnPop(pilotPos.x, pilotPos.y + 1.8, pilotPos.z, "BLOCKED", "#f2c155");
@@ -801,9 +908,28 @@ export function updateCombat(dt: number): void {
             fx.x += fx.vx * dt;
             fx.z += fx.vz * dt;
             fx.mesh.position.set(fx.x, landHeight(fx.x, fx.z), fx.z);
+        } else if (fx.kind === "arrow" && fx.vx !== undefined && fx.vz !== undefined) {
+            fx.x += fx.vx * dt;
+            fx.z += fx.vz * dt;
+            fx.mesh.position.set(fx.x, landHeight(fx.x, fx.z), fx.z);
+            const r = fx.radius ?? 2.2;
+            for (const e of enemies) {
+                if (!e.alive) continue;
+                if (Math.hypot(e.x - fx.x, e.z - fx.z) <= r) {
+                    damageEnemy(e, 340, fx.element ?? "akasha", true);
+                    spawnBurst(fx.x, fx.z, "#c99cff", 10, 0.5);
+                    fx.life = 0;
+                    break;
+                }
+            }
+            if (fx.life <= 0) {
+                fxRoot.remove(fx.mesh);
+                fieldFx.splice(i, 1);
+                continue;
+            }
         }
 
-        if (fx.tickTimer !== undefined && fx.element && fx.radius) {
+        if (fx.kind !== "arrow" && fx.tickTimer !== undefined && fx.element && fx.radius) {
             fx.tickTimer -= dt;
             if (fx.tickTimer <= 0) {
                 fx.tickTimer = 0.72;
@@ -847,15 +973,20 @@ export function renderWorldOverlays(container: HTMLElement, camera: PerspectiveC
     for (const e of enemies) {
         if (!e.alive) continue;
         if (!state.prologueDone && !combatState.kenaSight) continue;
-        if (Math.hypot(e.x - pilotPos.x, e.z - pilotPos.z) > 17 && !combatState.kenaSight) continue;
-        projTmp.set(e.x, e.y + (e.kind === "boss" ? 3.2 : 2.15), e.z).project(camera);
+        const boss = isBossKind(e.kind);
+        // Active bosses within 26m display the epic screen-top Boss Bar instead of a duplicate tiny bar.
+        const dist = Math.hypot(e.x - pilotPos.x, e.z - pilotPos.z);
+        if (boss && dist < 26) continue;
+        if (dist > 17 && !combatState.kenaSight) continue;
+        projTmp.set(e.x, e.y + (boss ? 3.4 : 2.15), e.z).project(camera);
         if (projTmp.z > 1 || projTmp.z < -1) continue;
         const sx = (projTmp.x * 0.5 + 0.5) * w;
         const sy = (-projTmp.y * 0.5 + 0.5) * h;
         const pct = Math.max(0, Math.min(100, (e.hp / e.maxHp) * 100));
+        const frozen = e.freezeTimer > 0 ? `<span class="ov-aura" style="background:#8ce4ff">FROZEN</span>` : "";
         const auraBadge = e.aura ? `<span class="ov-aura" style="background:${BHUTAS[e.aura].color}">${BHUTAS[e.aura].sanskrit}</span>` : "";
-        html += `<div class="ov-enemy${e.kind === "boss" ? " boss" : ""}" style="transform:translate(${sx.toFixed(0)}px,${sy.toFixed(0)}px) translate(-50%,-100%)">
-            <div class="ov-name">${auraBadge}${e.name}</div>
+        html += `<div class="ov-enemy${boss ? " boss" : ""}" style="transform:translate(${sx.toFixed(0)}px,${sy.toFixed(0)}px) translate(-50%,-100%)">
+            <div class="ov-name">${auraBadge}${frozen}${e.name}</div>
             <div class="ov-hp"><i style="width:${pct.toFixed(0)}%"></i></div>
         </div>`;
     }

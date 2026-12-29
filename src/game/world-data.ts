@@ -5,22 +5,29 @@ export type WaypointId =
     | "east_camp"
     | "west_camp"
     | "banyan_shrine"
-    | "himavat";
+    | "naimisha_fort"
+    | "kailasha_citadel"
+    | "mithila_fort"
+    | "south_temple";
 
 export interface Landmark {
     id: WaypointId;
     name: string;
     subtitle: string;
+    region: "Saraswati" | "Naimisharanya" | "Himavat" | "Mithila";
     x: number;
     z: number;
-    kind: "waystone" | "shrine" | "overlook" | "camp" | "stone";
+    kind: "waystone" | "shrine" | "fort" | "citadel" | "camp" | "temple";
 }
+
+export const WORLD_REACH = 105;
 
 export const LANDMARKS: Landmark[] = [
     {
         id: "saraswati",
         name: "Saraswati Riverbank",
         subtitle: "First Yajna Waypoint",
+        region: "Saraswati",
         x: 0,
         z: 7.4,
         kind: "waystone",
@@ -29,41 +36,72 @@ export const LANDMARKS: Landmark[] = [
         id: "east_camp",
         name: "East Banyan Camp",
         subtitle: "Tamasa Outpost I",
-        x: 10.6,
-        z: -5.2,
+        region: "Saraswati",
+        x: 13.5,
+        z: -5.5,
         kind: "camp",
     },
     {
         id: "west_camp",
         name: "West Moss Outcrop",
         subtitle: "Apas-Shadow Camp II",
-        x: -10.8,
-        z: 4.0,
-        kind: "stone",
+        region: "Saraswati",
+        x: -13.5,
+        z: 4.5,
+        kind: "camp",
     },
     {
         id: "banyan_shrine",
         name: "Naimisharanya Shrine",
-        subtitle: "Agni + Vayu Brazier Puzzle",
+        subtitle: "Homa Ignition Altar",
+        region: "Naimisharanya",
         x: -5.8,
         z: -16.8,
         kind: "shrine",
     },
     {
-        id: "himavat",
-        name: "Himavat Overlook",
-        subtitle: "Northern Frost Threshold",
-        x: 1.4,
-        z: -28.0,
-        kind: "overlook",
+        id: "naimisha_fort",
+        name: "Naimisharanya Fort",
+        subtitle: "Western Stone Stronghold",
+        region: "Naimisharanya",
+        x: -24.0,
+        z: -15.5,
+        kind: "fort",
+    },
+    {
+        id: "kailasha_citadel",
+        name: "Kailasha Citadel",
+        subtitle: "Himalayan Summit Fortress",
+        region: "Himavat",
+        x: 6.0,
+        z: -54.0,
+        kind: "citadel",
+    },
+    {
+        id: "mithila_fort",
+        name: "Mithila Royal Fort",
+        subtitle: "Citadel of Ten Thousand Questions",
+        region: "Mithila",
+        x: 38.0,
+        z: -22.0,
+        kind: "fort",
+    },
+    {
+        id: "south_temple",
+        name: "Saraswati Mandir",
+        subtitle: "Ancient Khajuraho Sanctuary",
+        region: "Saraswati",
+        x: -33.0,
+        z: 27.0,
+        kind: "temple",
     },
 ];
 
 export const NPC_UMA = {
     name: "Uma Haimavati",
     role: "Voice of Brahman",
-    x: 2.8,
-    z: 1.2,
+    x: 3.4,
+    z: 1.4,
 };
 
 export interface DialogueLine {
@@ -78,68 +116,106 @@ export interface EnemyCampDef {
     name: string;
     x: number;
     z: number;
-    enemies: Array<{ name: string; kind: "stalker" | "sentinel" | "shade" | "boss"; element: Bhuta | null; maxHp: number; ox: number; oz: number }>;
+    isFort?: boolean;
+    achievementId?: string;
+    enemies: Array<{
+        name: string;
+        kind: "stalker" | "sentinel" | "shade" | "boss" | "titan" | "warden";
+        element: Bhuta | null;
+        maxHp: number;
+        ox: number;
+        oz: number;
+    }>;
 }
 
 export const ENEMY_CAMPS: EnemyCampDef[] = [
     {
         id: "camp_east",
         name: "East Banyan Shadows",
-        x: 10.6,
-        z: -4.2,
+        x: 13.5,
+        z: -5.5,
         enemies: [
-            { name: "Tamasa Stalker", kind: "stalker", element: "agni", maxHp: 950, ox: -1.8, oz: 1.2 },
-            { name: "Tamasa Wisp", kind: "shade", element: "vayu", maxHp: 780, ox: 1.6, oz: -0.9 },
-            { name: "Asura Ravager", kind: "stalker", element: null, maxHp: 1180, ox: 0.2, oz: -2.4 },
+            { name: "Tamasa Stalker", kind: "stalker", element: "agni", maxHp: 900, ox: -2.0, oz: 1.4 },
+            { name: "Asura Ravager", kind: "stalker", element: null, maxHp: 1120, ox: 1.2, oz: -1.8 },
         ],
     },
     {
         id: "camp_west",
         name: "West Moss Outcrop",
-        x: -9.6,
-        z: 2.4,
+        x: -13.5,
+        z: 4.5,
         enemies: [
-            { name: "Apas Sentinel", kind: "sentinel", element: "apas", maxHp: 1200, ox: -1.6, oz: 1.4 },
-            { name: "Mist Shade", kind: "shade", element: "apas", maxHp: 850, ox: 1.4, oz: -0.8 },
-            { name: "Bronze Construct", kind: "sentinel", element: "prithvi", maxHp: 1380, ox: 0.3, oz: -2.2 },
+            { name: "Apas Sentinel", kind: "sentinel", element: "apas", maxHp: 1150, ox: -1.8, oz: 1.2 },
+            { name: "Bronze Guard", kind: "stalker", element: "prithvi", maxHp: 1050, ox: 1.6, oz: -1.6 },
         ],
     },
     {
         id: "camp_north",
-        name: "Northern Oak Ridge",
-        x: 4.4,
-        z: -15.6,
+        name: "Naimisharanya Fort",
+        x: -26.0,
+        z: -28.0,
+        isFort: true,
+        achievementId: "naimisha_fort",
         enemies: [
-            { name: "Echo Shade", kind: "shade", element: "akasha", maxHp: 1050, ox: -2.0, oz: 0.4 },
-            { name: "Tamasa Stalker", kind: "stalker", element: "agni", maxHp: 1150, ox: 2.1, oz: 0.9 },
-            { name: "Tamasura, Weaver", kind: "boss", element: "akasha", maxHp: 3200, ox: 0, oz: -2.5 },
+            { name: "Fort Stalker", kind: "stalker", element: "agni", maxHp: 1200, ox: -2.8, oz: 4.5 },
+            { name: "Tamasura, Weaver", kind: "boss", element: "akasha", maxHp: 3400, ox: 0, oz: 2.0 },
+        ],
+    },
+    {
+        id: "camp_himalaya",
+        name: "Kailasha Citadel",
+        x: 6.0,
+        z: -72.0,
+        isFort: true,
+        achievementId: "himalaya_citadel",
+        enemies: [
+            { name: "Frost Sentinel", kind: "sentinel", element: "apas", maxHp: 1650, ox: -3.2, oz: 5.5 },
+            { name: "Vritra's Herald", kind: "titan", element: "apas", maxHp: 4600, ox: 0, oz: 1.8 },
+        ],
+    },
+    {
+        id: "camp_mithila",
+        name: "Mithila Royal Fort",
+        x: 54.0,
+        z: -22.0,
+        isFort: true,
+        achievementId: "mithila_fort",
+        enemies: [
+            { name: "Royal Guard", kind: "stalker", element: "prithvi", maxHp: 1550, ox: -3.0, oz: 5.2 },
+            { name: "Mithila Warden", kind: "warden", element: "akasha", maxHp: 4200, ox: 0, oz: 1.5 },
         ],
     },
 ];
 
-export const YAKSHA_POS = { x: 0.0, z: -2.8 };
+export const YAKSHA_POS = { x: 0.0, z: -3.0 };
 
+export const SHRINE_CENTER = { x: -5.8, z: -16.8 };
 export const PUZZLE_BRAZIERS = [
-    { id: "brazier_1", x: -7.8, z: -15.2 },
-    { id: "brazier_2", x: -3.8, z: -15.2 },
-    { id: "brazier_3", x: -5.8, z: -18.8 },
+    { id: "brazier_1", x: -8.2, z: -15.0 },
+    { id: "brazier_2", x: -3.4, z: -15.0 },
+    { id: "brazier_3", x: -5.8, z: -19.2 },
 ];
 
 export const SOMA_LOTUSES = [
-    { id: "lotus_1", x: -3.2, z: -2.0 },
-    { id: "lotus_2", x: 6.2, z: -11.5 },
-    { id: "lotus_3", x: -13.5, z: 3.8 },
-    { id: "lotus_4", x: 13.8, z: 2.2 },
-    { id: "lotus_5", x: -3.8, z: 12.6 },
-    { id: "lotus_6", x: 1.8, z: -21.5 },
+    { id: "lotus_1", x: -3.6, z: -2.4 },
+    { id: "lotus_2", x: 6.8, z: -12.0 },
+    { id: "lotus_3", x: -16.5, z: 4.0 },
+    { id: "lotus_4", x: 16.0, z: 3.2 },
+    { id: "lotus_5", x: -25.0, z: -21.0 },
+    { id: "lotus_6", x: 4.5, z: -56.0 },
+    { id: "lotus_7", x: 46.0, z: -18.0 },
+    { id: "lotus_8", x: -38.0, z: 30.0 },
 ];
 
 export const AYAS_ORES = [
-    { id: "ore_1", x: 7.4, z: 6.2 },
-    { id: "ore_2", x: -8.6, z: -0.6 },
-    { id: "ore_3", x: 10.2, z: -11.8 },
-    { id: "ore_4", x: -11.6, z: -11.8 },
-    { id: "ore_5", x: -4.2, z: 12.0 },
+    { id: "ore_1", x: 7.8, z: 6.6 },
+    { id: "ore_2", x: -9.4, z: -1.0 },
+    { id: "ore_3", x: -22.0, z: -34.0 },
+    { id: "ore_4", x: 11.5, z: -64.0 },
+    { id: "ore_5", x: -1.5, z: -66.0 },
+    { id: "ore_6", x: 48.0, z: -28.0 },
+    { id: "ore_7", x: -45.0, z: 28.0 },
+    { id: "ore_8", x: 18.0, z: -18.0 },
 ];
 
 export interface ShastrarthaQuestion {
@@ -205,33 +281,51 @@ export const BRAHMAN_ACTS: ActDef[] = [
     {
         id: "act1",
         act: "Act I",
-        title: "Forest of Two Birds",
-        summary: "Purify the 3 Tamasa enemy camps & defeat Tamasura, Weaver of Illusions.",
-        targetX: 10.6,
-        targetZ: -4.2,
-        targetLabel: "Purify Tamasa Camps",
+        title: "Valley Outposts",
+        summary: "Purify East Banyan Camp and West Moss Outcrop to open the march on the forts.",
+        targetX: 13.5,
+        targetZ: -5.5,
+        targetLabel: "Purify Outposts",
     },
     {
         id: "act1_shrine",
         act: "Shrine Trial",
         title: "Homa Ignition",
-        summary: "Ignite all 3 Naimisharanya braziers with Agni (E/Q) & swirl with Vayu to unlock the relic.",
-        targetX: -5.8,
-        targetZ: -16.8,
+        summary: "Light the 3 Naimisharanya braziers with Agni (or interact [F] once lit) to unlock the relic.",
+        targetX: SHRINE_CENTER.x,
+        targetZ: SHRINE_CENTER.z,
         targetLabel: "Ignite 3 Shrine Braziers",
     },
     {
-        id: "act2",
+        id: "act2_fort",
         act: "Act II",
-        title: "Five Sheaths of Himavat",
-        summary: "Offer Soma Lotuses at Saraswati Yajna Waypoint & reach Himavat Overlook.",
-        targetX: 1.4,
+        title: "Naimisharanya Fort",
+        summary: "Storm the Western Stone Fort & defeat Tamasura, Weaver of Illusions.",
+        targetX: -26.0,
         targetZ: -28.0,
-        targetLabel: "Reach Himavat Overlook",
+        targetLabel: "Capture Naimisharanya Fort",
     },
     {
-        id: "act3",
+        id: "act3_himalaya",
         act: "Act III",
+        title: "Kailasha in the Himalayas",
+        summary: "Travel north into the snowy Himalayas & defeat Vritra's Herald at Kailasha Citadel.",
+        targetX: 6.0,
+        targetZ: -72.0,
+        targetLabel: "Ascend Kailasha Citadel",
+    },
+    {
+        id: "act4_mithila",
+        act: "Act IV",
+        title: "Royal Fort of Mithila",
+        summary: "Best the Mithila Citadel Warden east across the valley, then return to Uma for Shastrartha!",
+        targetX: 54.0,
+        targetZ: -22.0,
+        targetLabel: "Defeat Mithila Warden",
+    },
+    {
+        id: "act5_duel",
+        act: "Finale",
         title: "Ten Thousand Questions",
         summary: "Speak with Uma Haimavati (F) and win the Shastrartha philosophical duel!",
         targetX: NPC_UMA.x,
@@ -245,13 +339,13 @@ export const PROLOGUE_INTRO: DialogueLine[] = [
         speaker: "The Yaksha",
         role: "Radiant Mystery • Swargaloka",
         color: "#f5d478",
-        text: "Devas—Agni, Vayu, Indra—you boast of defeating the Asuras. Burn, blow, or shatter this single blade of grass.",
+        text: "Devas—Agni, Vayu, Indra—you boast of conquering the Asuras. Burn, blow, or shatter this single blade of grass.",
     },
     {
         speaker: "Agni",
         role: "Lord of Fire",
         color: "#ff7242",
-        text: "Absurd! Strike it with fire (Attack / E), then when brute force fails, press [G] Kena Sight to see the truth!",
+        text: "Absurd! Strike it with flame (K / E), then when brute force fails, press [G] Kena Sight to see the truth!",
     },
 ];
 
@@ -259,19 +353,19 @@ export const UMA_REVEAL_DIALOGUE: DialogueLine[] = [
     {
         speaker: "Uma Haimavati",
         role: "Goddess of Supreme Wisdom",
-        color: "#4bc3f5",
-        text: "That luminous mystery was Brahman itself. Every victory belongs to Rta—the deeper order behind flame, wind, and thunder.",
+        color: "#7be2ff",
+        text: "That luminous mystery was Brahman itself. Every victory flows from Rta—the cosmic order beyond fire, wind, and snow.",
     },
     {
         speaker: "Uma Haimavati",
         role: "Goddess of Supreme Wisdom",
-        color: "#4bc3f5",
-        text: "A fracture in Rta has scattered the Devas' sparks across Saraswati Valley. Clear the 3 Tamasa shadow camps and trigger Samyoga reactions!",
+        color: "#7be2ff",
+        text: "Three great strongholds—Naimisharanya Fort, Kailasha Citadel in the Himalayas, and Mithila Royal Fort—have fallen to shadow.",
     },
     {
         speaker: "Jijnasu",
         role: "The Seeker",
         color: "#5be0b5",
-        text: "I hear the Saraswati river beneath my feet. Agni, Vayu, Uma, Nachiketa—we will restore Rta together!",
+        text: "Every hero holds their weapon now. We reclaim the forts, ignite the shrine, and ascend the Himalayas!",
     },
 ];

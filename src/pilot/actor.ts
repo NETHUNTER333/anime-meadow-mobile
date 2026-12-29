@@ -38,9 +38,10 @@ import {
     type AnimSlot,
     type MixedRigInstance,
 } from "../game/asset-cdn";
+import { FORGE_WEAPONS, type WeaponKind } from "../game/backend";
 import { PARTY_MEMBERS, type PartyMember, fetchOpenGameCharacterDetail } from "../game/characters";
 import { BHUTAS, type Bhuta } from "../game/elements";
-import { state } from "../game/quests";
+import { getEquippedWeapon, state } from "../game/quests";
 import { sfx } from "../game/sfx";
 import { START } from "../graybox/layout";
 import { light } from "../world/light";
@@ -54,31 +55,19 @@ import type { PerspectiveCamera } from "three";
 const SPAWN_X = START.x;
 const SPAWN_Z = START.z - 0.6;
 const BODY_RADIUS = 0.34;
-const ARENA_REACH = 42;
+const ARENA_REACH = 105;
 
 const source = assets.gltf("assets/models/pilot.glb");
 export const pilotModel = source.scene;
 pilotModel.name = "Pilot";
 scene.add(pilotModel);
 
-/* ---------- Hero Overlay Group (Weapon silhouette, Vayu-Vastra Glide Wings, Spectral Ratha Chariot) ---------- */
+/* ---------- Hero Overlay Group (Vayu-Vastra Glide Wings, CC0 Spectral Ashva Steed, Shield Dome) ---------- */
 const heroFx = new Group();
 heroFx.name = "HeroFx";
 scene.add(heroFx);
 
-// Hovering Vedic Weapon Silhouette beside shoulder
-const weaponMat = new MeshBasicMaterial({ color: "#5be0b5", transparent: true, opacity: 0.78 });
-const weaponBlade = new Mesh(new ConeGeometry(0.048, 0.82, 4), weaponMat);
-weaponBlade.position.set(0.46, 1.24, -0.22);
-weaponBlade.rotation.z = -0.38;
-heroFx.add(weaponBlade);
-
-const weaponHalo = new Mesh(new TorusGeometry(0.16, 0.012, 6, 20), weaponMat);
-weaponHalo.position.set(0.46, 1.18, -0.24);
-weaponHalo.rotation.x = 0.25;
-heroFx.add(weaponHalo);
-
-// Vayu-Vastra Silk Wind Glider Shawl Wings
+// Vayu-Vastra Silk Wind Glider Shawl Wings (only visible while gliding)
 const wingGroup = new Group();
 const wingMat = new MeshBasicMaterial({ color: "#80f0d6", transparent: true, opacity: 0.72, side: DoubleSide, blending: AdditiveBlending });
 for (const side of [-1, 1]) {
@@ -92,38 +81,137 @@ for (const side of [-1, 1]) {
 wingGroup.visible = false;
 heroFx.add(wingGroup);
 
-// Spectral Ratha Chariot Mount
+// Real CC0 Sculpted Celestial Ashva / Ratha Steed (replaces the ugly yellow hexagon & donut wheels!)
 const rathaGroup = new Group();
-const rathaDeck = new Mesh(
-    new RingGeometry(0.45, 0.98, 8),
-    new MeshBasicMaterial({ color: "#f5cc66", side: DoubleSide, transparent: true, opacity: 0.52, blending: AdditiveBlending })
-);
-rathaDeck.rotation.x = -Math.PI / 2;
-rathaDeck.position.y = 0.2;
-rathaGroup.add(rathaDeck);
-const rathaWheels: Mesh[] = [];
-for (const side of [-0.78, 0.78]) {
-    const wheel = new Mesh(new TorusGeometry(0.32, 0.032, 6, 12), new MeshBasicMaterial({ color: "#ffe18a" }));
-    wheel.rotation.y = Math.PI / 2;
-    wheel.position.set(side, 0.32, -0.1);
-    rathaGroup.add(wheel);
-    rathaWheels.push(wheel);
-}
-const rathaFront = new Mesh(new OctahedronGeometry(0.18, 0), new MeshBasicMaterial({ color: "#68e6ff" }));
-rathaFront.position.set(0, 0.52, 0.92);
-rathaGroup.add(rathaFront);
 rathaGroup.visible = false;
 heroFx.add(rathaGroup);
+const propLoader = new GLTFLoader();
+let rathaMesh: Object3D | null = null;
+propLoader.load("./assets/models/cc0/horse.glb", (gltf) => {
+    const root = gltf.scene;
+    root.updateMatrixWorld(true);
+    const box = new Box3().setFromObject(root);
+    const sz = new Vector3();
+    box.getSize(sz);
+    root.scale.setScalar(1.48 / Math.max(0.2, sz.y));
+    root.updateMatrixWorld(true);
+    const sb = new Box3().setFromObject(root);
+    const c = new Vector3();
+    sb.getCenter(c);
+    root.position.set(-c.x, -sb.min.y, -c.z);
+    root.traverse((o) => {
+        if (o instanceof Mesh) {
+            o.castShadow = false;
+            o.material = new MeshBasicMaterial({
+                color: "#ffe19a",
+                transparent: true,
+                opacity: 0.86,
+            });
+        }
+    });
+    const wrap = new Group();
+    wrap.add(root);
+    wrap.position.set(0, 0, 0.08);
+    rathaGroup.add(wrap);
+    rathaMesh = wrap;
+});
 
-// Molten Armor (Tapas) Shield Dome
+// Molten Armor (Tapas) Shield Halo
 const shieldSphere = new Mesh(
-    new TorusGeometry(0.75, 0.035, 8, 22),
-    new MeshBasicMaterial({ color: "#f2c155", transparent: true, opacity: 0.78, blending: AdditiveBlending })
+    new TorusGeometry(0.75, 0.028, 8, 22),
+    new MeshBasicMaterial({ color: "#f2c155", transparent: true, opacity: 0.72, blending: AdditiveBlending })
 );
 shieldSphere.rotation.x = Math.PI / 2;
 shieldSphere.position.y = 0.95;
 shieldSphere.visible = false;
 heroFx.add(shieldSphere);
+
+/* ---------- Real CC0 3D Weapons Mounted on Hero's RightHand Mixamo Bone ---------- */
+const weaponProtos = new Map<WeaponKind, Object3D>();
+const weaponLoadPromises = new Map<WeaponKind, Promise<Object3D | null>>();
+let heldWeaponObj: Object3D | null = null;
+let heldWeaponParent: Object3D | null = null;
+
+function weaponTargetLen(kind: WeaponKind): number {
+    switch (kind) {
+        case "staff": return 1.65;
+        case "spear": return 1.85;
+        case "bow": return 1.25;
+        case "mace": return 0.96;
+        case "magic_sword": return 1.08;
+        default: return 1.02;
+    }
+}
+
+function loadWeaponProto(kind: WeaponKind): Promise<Object3D | null> {
+    const hit = weaponProtos.get(kind);
+    if (hit) return Promise.resolve(hit);
+    const pending = weaponLoadPromises.get(kind);
+    if (pending) return pending;
+    const p = new Promise<Object3D | null>((resolve) => {
+        propLoader.load(
+            `./assets/models/cc0/w_${kind}.glb`,
+            (gltf) => {
+                const root = gltf.scene;
+                root.updateMatrixWorld(true);
+                const box = new Box3().setFromObject(root);
+                const sz = new Vector3();
+                box.getSize(sz);
+                const maxAxis = Math.max(0.08, sz.x, sz.y, sz.z);
+                root.scale.setScalar(weaponTargetLen(kind) / maxAxis);
+                root.updateMatrixWorld(true);
+                const sb = new Box3().setFromObject(root);
+                const c = new Vector3();
+                sb.getCenter(c);
+                // Anchor near grip bottom rather than center so hand holds the hilt cleanly!
+                root.position.set(-c.x, -sb.min.y - (sb.max.y - sb.min.y) * 0.34, -c.z);
+                const wrap = new Group();
+                wrap.name = `Weapon:${kind}`;
+                wrap.add(root);
+                weaponProtos.set(kind, wrap);
+                resolve(wrap);
+            },
+            undefined,
+            () => resolve(null)
+        );
+    });
+    weaponLoadPromises.set(kind, p);
+    return p;
+}
+
+function desiredWeaponKindForHero(heroId: string): WeaponKind {
+    const eq = getEquippedWeapon();
+    if (eq.heroTag === "All" || eq.heroTag === heroId) return eq.kind;
+    const sig = FORGE_WEAPONS.find((w) => w.heroTag === heroId);
+    return sig?.kind ?? eq.kind;
+}
+
+function mountWeaponOnActiveRig(): void {
+    if (heldWeaponObj && heldWeaponParent) {
+        heldWeaponParent.remove(heldWeaponObj);
+        heldWeaponObj = null;
+        heldWeaponParent = null;
+    }
+    if (!activeCdnRig?.rightHandBone) return;
+    const kind = desiredWeaponKindForHero(activeHero.id);
+    const bone = activeCdnRig.rightHandBone;
+    const apply = (proto: Object3D | null) => {
+        if (!proto || !activeCdnRig || activeCdnRig.rightHandBone !== bone) return;
+        if (heldWeaponObj && heldWeaponParent) heldWeaponParent.remove(heldWeaponObj);
+        const inst = proto.clone(true);
+        // Compensate for OpenGame normalized model scale on child bone transforms
+        const s = 1 / Math.max(0.15, activeCdnRig.root.scale.x);
+        inst.scale.multiplyScalar(s * 0.78);
+        // Mixamo RightHand +Y points downward along fingers; angle -110 deg X tilts weapon forward-upward!
+        inst.rotation.set(kind === "bow" ? Math.PI * 0.5 : -Math.PI * 0.62, 0, Math.PI * 0.14);
+        bone.add(inst);
+        heldWeaponObj = inst;
+        heldWeaponParent = bone;
+    };
+    const cached = weaponProtos.get(kind);
+    if (cached) apply(cached);
+    else void loadWeaponProto(kind).then(apply);
+}
 
 function bone(name: string): Object3D {
     const o = pilotModel.getObjectByName(name);
@@ -307,7 +395,18 @@ function attachHeroCdnRig(id: string): boolean {
     pilotModel.visible = false;
     activeCdnRig.wrapper.position.copy(pilotPos);
     activeCdnRig.wrapper.rotation.set(0, facingYaw, 0);
+    mountWeaponOnActiveRig();
     return true;
+}
+
+export function refreshHeroWeapon(): void {
+    mountWeaponOnActiveRig();
+}
+
+export function triggerLeap(vy = 7.4): void {
+    velY = vy;
+    airY = Math.max(airY, 0.12);
+    playHeroAnim("jump", 0.55);
 }
 
 onCdnAssetReady((id) => {
@@ -437,7 +536,6 @@ export function setPartyMember(member: PartyMember, playFx = true): void {
     manualCustomRig = null;
     setPalette(member.coatTint, member.hairTint, member.auraColor);
     const elColor = BHUTAS[member.id === "seeker" ? state.seekerElement : member.element].color;
-    weaponMat.color.set(elColor);
     wingMat.color.set(elColor);
 
     if (!attachHeroCdnRig(member.openGameId)) {
@@ -645,7 +743,7 @@ export function updatePilot(
     }
 
     const groundY = landHeight(pilotPos.x, pilotPos.z) * MathUtils.smoothstep(day, 0, 0.85);
-    pilotPos.y = groundY + airY + (rathaActive ? 0.22 : 0);
+    pilotPos.y = groundY + airY + (rathaActive ? 0.62 : 0);
 
     const speed = Math.hypot(pilotVel.x, pilotVel.z);
     const prevYaw = facingYaw;
@@ -658,15 +756,13 @@ export function updatePilot(
 
     heroFx.position.copy(pilotPos);
     heroFx.rotation.set(0, facingYaw, 0);
-    weaponHalo.rotation.z = clock * 1.4;
-    weaponBlade.position.y = 1.24 + Math.sin(clock * 2.8) * 0.06;
-    weaponMat.color.set(BHUTAS[getActiveHeroElement()].color);
     wingGroup.visible = gliding;
     if (gliding) wingGroup.rotation.x = Math.sin(clock * 5.0) * 0.08;
     rathaGroup.visible = rathaActive;
     if (rathaActive) {
-        rathaDeck.rotation.z = clock * 2.2;
-        for (const w of rathaWheels) w.rotation.x += speed * real * 2.6;
+        const gallop = speed > 0.5 ? Math.sin(clock * 12) * 0.06 : Math.sin(clock * 2.5) * 0.02;
+        rathaGroup.position.y = -0.62 + gallop;
+        if (rathaMesh) rathaMesh.rotation.x = speed > 0.5 ? Math.cos(clock * 12) * 0.05 : 0;
     }
     shieldSphere.visible = showShield;
     if (showShield) shieldSphere.rotation.z = -clock * 2.4;

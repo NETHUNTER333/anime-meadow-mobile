@@ -28,6 +28,20 @@
       <span class="kena-pill">KENA SIGHT &bull; DVA SUPARNA</span>
     </div>
 
+    <!-- Epic Screen-Top Boss HP Bar -->
+    <div id="boss-bar" class="boss-bar" role="status" aria-live="polite" hidden>
+      <div class="boss-bar-head">
+        <span id="boss-el" class="boss-el" hidden></span>
+        <strong id="boss-name" class="boss-name">Tamasura</strong>
+      </div>
+      <div id="boss-title" class="boss-title">Weaver of Illusions</div>
+      <div class="boss-track">
+        <i class="boss-diamond left" aria-hidden="true"></i>
+        <div class="boss-track-inner"><div id="boss-fill" class="boss-fill"></div></div>
+        <i class="boss-diamond right" aria-hidden="true"></i>
+      </div>
+    </div>
+
     <!-- Projected 3D->2D enemy HP bars, element pips & floating damage/Samyoga numbers -->
     <div id="world-overlays" class="world-overlays" aria-hidden="true"></div>
 
@@ -42,7 +56,7 @@
           <div id="fps-pill" class="fps-pill" aria-live="off">-- FPS</div>
           <div class="res-row">
             <span class="res-pill" title="Soma Lotuses collected">
-              <i class="dot-lotus"></i><span id="lotus-count">0/6</span>
+              <i class="dot-lotus"></i><span id="lotus-count">0/8</span>
             </span>
             <span class="res-pill" title="Ayas Ore for Astra Forging">
               <i class="dot-ore"></i><span id="ore-count">3</span>
@@ -60,7 +74,7 @@
       </button>
     </aside>
 
-    <!-- Top-right: Temple Bronze & Indigo Action Bar -->
+    <!-- Top-right: Temple Bronze & Ivory Action Bar -->
     <nav id="hud-bar" class="hud-bar" aria-label="Game controls">
       <button id="btn-party" class="hud-btn" type="button" title="Party & OpenGame Roster (C)" aria-label="Characters">
         <svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm0 2c-4 0-7 2-7 4.5V20h14v-1.5c0-2.5-3-4.5-7-4.5z" /></svg>
@@ -131,8 +145,8 @@
         <button id="btn-kena" class="act-mini" type="button" title="Kena Sight / Dva Suparna (G)">
           <span>G</span><small>Sight</small>
         </button>
-        <button id="btn-ratha" class="act-mini" type="button" title="Spectral Ratha Mount (R)">
-          <span>R</span><small>Ratha</small>
+        <button id="btn-ratha" class="act-mini" type="button" title="Spectral Ashva Steed (R)">
+          <span>R</span><small>Steed</small>
         </button>
         <button id="btn-dodge" class="act-mini" type="button" title="Dodge Dash (Shift)">
           <span>⇧</span><small>Dash</small>
@@ -207,8 +221,8 @@
       <div class="modal-card modal-map-card">
         <header class="modal-head">
           <div>
-            <p class="modal-eyebrow">BHARATA-VARSHA &bull; REGION MAP</p>
-            <h2 class="modal-title">Saraswati Valley</h2>
+            <p class="modal-eyebrow">BHARATA-VARSHA &bull; 230m &times; 230m REGION</p>
+            <h2 class="modal-title">Himalayas, Forts &amp; Saraswati Valley</h2>
           </div>
           <div class="modal-head-right">
             <span id="map-stats" class="stat-badge">Exploration 0%</span>
@@ -218,6 +232,11 @@
         <div class="map-layout">
           <div class="map-canvas-frame">
             <canvas id="world-map-canvas" width="512" height="512"></canvas>
+            <div class="map-controls" aria-label="Map zoom controls">
+              <button id="btn-map-zoom-in" class="map-ctrl-btn" type="button" title="Zoom In">+</button>
+              <button id="btn-map-zoom-out" class="map-ctrl-btn" type="button" title="Zoom Out">&minus;</button>
+              <button id="btn-map-reset" class="map-ctrl-btn" type="button" title="Reset View">⌂</button>
+            </div>
             <div class="compass-rose" aria-hidden="true">N</div>
           </div>
           <div class="map-side">
@@ -226,7 +245,7 @@
             <p id="map-sel-dist" class="map-sel-dist">Current Location</p>
             <button id="btn-teleport" class="gold-btn" type="button">Fast Travel</button>
             <div class="map-legend">
-              <span><i class="leg-pin"></i> Yajna Altar</span>
+              <span><i class="leg-fort"></i> Fort / Citadel</span>
               <span><i class="leg-gold"></i> Objective</span>
               <span><i class="leg-red"></i> Tamasa Camp</span>
               <span><i class="leg-lotus"></i> Soma Lotus</span>

@@ -11,11 +11,32 @@ function rise(a: number, b: number, v: number): number { const t = Math.min(1, M
 /** Ground height in metres. Keep in step with LAND below. */
 export function landHeight(x: number, z: number): number {
     const r = Math.hypot(x, z);
-    if (r < 25) { return 0; }
-    const a = Math.atan2(z, x), near = rise(25, 52, r), far = rise(48, 135, r);
-    const roll = 2.3 + 1.5 * Math.sin(x * 0.085 + 1.1) * Math.cos(z * 0.075 - 0.4) + 0.9 * Math.sin(x * 0.05 - z * 0.07 + 2.0);
-    const vale = 0.22 + 0.78 * rise(4, 19, Math.abs(x - pathX(z)));
-    return near * roll * vale + far * (9 + 5 * Math.sin(a * 3 + 0.8) + 3.5 * Math.sin(a * 5 + 2.0) + 2 * Math.sin(a * 11 + 0.3)) * (0.35 + 0.65 * vale);
+    if (r < 24) return 0;
+    const a = Math.atan2(z, x);
+    const near = rise(24, 58, r);
+    const far = rise(88, 175, r);
+    // Gentle valley rolling hills around Saraswati + open corridors to forts
+    const fortClear = Math.min(
+        rise(16, 28, Math.hypot(x + 26, z + 28)), // Naimisharanya Fort
+        rise(18, 32, Math.hypot(x - 54, z + 22)), // Mithila Fort
+        rise(16, 28, Math.hypot(x + 42, z - 34))  // Southern Temple
+    );
+    const passN = rise(10, 26, Math.abs(x - 6)); // Walkable pass heading north into Himalayas
+    const himalayaSlope = rise(-40, -108, z);
+    const himalayaRidge =
+        himalayaSlope *
+        (22 + 12 * Math.sin(x * 0.055 + 0.4) * Math.cos(z * 0.065) + 7 * Math.cos(x * 0.13 - z * 0.08)) *
+        (0.24 + 0.76 * passN);
+
+    const kailashFlat = rise(15, 26, Math.hypot(x - 6, z + 72));
+    const baseHim = himalayaSlope * 6.5;
+
+    const roll = 2.0 + 1.4 * Math.sin(x * 0.075 + 1.1) * Math.cos(z * 0.065 - 0.4) + 0.8 * Math.sin(x * 0.045 - z * 0.06 + 2.0);
+    const vale = 0.18 + 0.82 * rise(5, 20, Math.abs(x - pathX(z)));
+    const ring = far * (14 + 7 * Math.sin(a * 3 + 0.8) + 4.5 * Math.sin(a * 5 + 2.0) + 3 * Math.sin(a * 11 + 0.3)) * (0.35 + 0.65 * vale);
+
+    const meadowH = near * roll * vale * fortClear + ring;
+    return baseHim + (meadowH + himalayaRidge) * kailashFlat;
 }
 
 /** GLSL twin of `landHeight`. */
@@ -23,11 +44,27 @@ export const LAND = `
 float pathX(float z) { return 2.6 * sin(z * 0.11 + 0.9) + 0.9 * sin(z * 0.27 + 2.0); }
 float landHeight(vec2 p) {
     float r = length(p);
-    if (r < 25.0) return 0.0;
-    float a = atan(p.y, p.x), near = smoothstep(25.0, 52.0, r), far = smoothstep(48.0, 135.0, r);
-    float roll = 2.3 + 1.5 * sin(p.x * 0.085 + 1.1) * cos(p.y * 0.075 - 0.4) + 0.9 * sin(p.x * 0.05 - p.y * 0.07 + 2.0);
-    float vale = 0.22 + 0.78 * smoothstep(4.0, 19.0, abs(p.x - pathX(p.y)));
-    return near * roll * vale + far * (9.0 + 5.0 * sin(a * 3.0 + 0.8) + 3.5 * sin(a * 5.0 + 2.0) + 2.0 * sin(a * 11.0 + 0.3)) * (0.35 + 0.65 * vale);
+    if (r < 24.0) return 0.0;
+    float a = atan(p.y, p.x);
+    float near = smoothstep(24.0, 58.0, r);
+    float far = smoothstep(88.0, 175.0, r);
+    float fortClear = min(
+        smoothstep(16.0, 28.0, length(p - vec2(-26.0, -28.0))),
+        min(
+            smoothstep(18.0, 32.0, length(p - vec2(54.0, -22.0))),
+            smoothstep(16.0, 28.0, length(p - vec2(-42.0, 34.0)))
+        )
+    );
+    float passN = smoothstep(10.0, 26.0, abs(p.x - 6.0));
+    float himSlope = smoothstep(-40.0, -108.0, p.y);
+    float himRidge = himSlope * (22.0 + 12.0 * sin(p.x * 0.055 + 0.4) * cos(p.y * 0.065) + 7.0 * cos(p.x * 0.13 - p.y * 0.08)) * (0.24 + 0.76 * passN);
+    float kailashFlat = smoothstep(15.0, 26.0, length(p - vec2(6.0, -72.0)));
+    float baseHim = himSlope * 6.5;
+    float roll = 2.0 + 1.4 * sin(p.x * 0.075 + 1.1) * cos(p.y * 0.065 - 0.4) + 0.8 * sin(p.x * 0.045 - p.y * 0.06 + 2.0);
+    float vale = 0.18 + 0.82 * smoothstep(5.0, 20.0, abs(p.x - pathX(p.y)));
+    float ring = far * (14.0 + 7.0 * sin(a * 3.0 + 0.8) + 4.5 * sin(a * 5.0 + 2.0) + 3.0 * sin(a * 11.0 + 0.3)) * (0.35 + 0.65 * vale);
+    float meadowH = near * roll * vale * fortClear + ring;
+    return baseHim + (meadowH + himRidge) * kailashFlat;
 }
 `;
 
@@ -140,7 +177,13 @@ void main() {
     pale = mix(pale, rim > 0.0 ? vec3(0.830, 0.800, 0.640) : pale * vec3(0.52, 0.55, 0.64), min(1.0, abs(rim)) * 0.85);
     c = mix(c, pale, stone);
     c *= 1.0 - 0.28 * has * smoothstep(0.24, 0.19, slab) * (1.0 - stone) * near;
-    vec3 up = normalize(vUp); float light = getShadowMask() * smoothstep(0.05, 0.62, dot(up, uSun));
+    vec3 up = normalize(vUp);
+    // Himalayan alpine granite & snowline blend for northern peaks and high elevation!
+    float himRock = smoothstep(0.68, 0.90, 1.0 - up.y) * smoothstep(2.2, 6.0, vWorld.y);
+    float snowLine = smoothstep(6.2, 13.5, vWorld.y + (wide - 0.5) * 3.5 + (dab - 0.5) * 1.4) * smoothstep(0.55, 0.85, up.y);
+    c = mix(c, vec3(0.42, 0.45, 0.52), himRock * 0.85);
+    c = mix(c, vec3(0.93, 0.96, 1.00), snowLine * 0.92);
+    float light = getShadowMask() * smoothstep(0.05, 0.62, dot(up, uSun));
     c = sunlit(c, light) + c * lamplight(vView, normalize((viewMatrix * vec4(up, 0.0)).xyz));
     // Colour floods in hot behind the wave.
     c += vec3(0.80, 0.92, 0.30) * exp(-age * 4.6) * 0.75 + vec3(1.00, 0.95, 0.34) * hot;
@@ -154,7 +197,7 @@ void main() {
 function disc(): BufferGeometry {
     const around = 144, radii: number[] = [];
     for (let r = 2; r < 25; r += 2.3) { radii.push(r); }
-    for (let r = 25; r < 230; r *= 1.055) { radii.push(r); }
+    for (let r = 25; r < 320; r *= 1.06) { radii.push(r); }
     const position: number[] = [0, 0, 0], index: number[] = [];
     for (const r of radii) { for (let i = 0; i < around; i++) { const a = i / around * Math.PI * 2; position.push(Math.cos(a) * r, 0, Math.sin(a) * r); } }
     for (let i = 0; i < around; i++) { index.push(0, 1 + (i + 1) % around, 1 + i); }

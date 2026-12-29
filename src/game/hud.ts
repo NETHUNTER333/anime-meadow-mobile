@@ -8,6 +8,7 @@ import {
     loadOpenGameCharacter,
     onHeroChange,
     pilotPos,
+    refreshHeroWeapon,
     setGlideHeld,
     setPartyMember,
     teleportPilot,
@@ -30,6 +31,7 @@ import {
 } from "./characters";
 import {
     combatState,
+    getActiveBossInfo,
     getAstraCd,
     getHeroEnergy,
     getHeroHp,
@@ -95,6 +97,11 @@ export function initHud(): HudController {
     // Elements
     const worldOverlays = document.getElementById("world-overlays")!;
     const kenaOverlay = document.getElementById("kena-overlay")!;
+    const bossBar = document.getElementById("boss-bar")!;
+    const bossEl = document.getElementById("boss-el")!;
+    const bossName = document.getElementById("boss-name")!;
+    const bossTitle = document.getElementById("boss-title")!;
+    const bossFill = document.getElementById("boss-fill")!;
     const miniCanvas = document.getElementById("minimap-canvas") as HTMLCanvasElement;
     const miniCtx = miniCanvas.getContext("2d")!;
     const btnMinimap = document.getElementById("btn-minimap")!;
@@ -163,6 +170,9 @@ export function initHud(): HudController {
     const btnCloseMap = document.getElementById("btn-close-map")!;
     const worldMapCanvas = document.getElementById("world-map-canvas") as HTMLCanvasElement;
     const worldMapCtx = worldMapCanvas.getContext("2d")!;
+    const btnMapZoomIn = document.getElementById("btn-map-zoom-in")!;
+    const btnMapZoomOut = document.getElementById("btn-map-zoom-out")!;
+    const btnMapReset = document.getElementById("btn-map-reset")!;
     const mapStats = document.getElementById("map-stats")!;
     const mapSelName = document.getElementById("map-sel-name")!;
     const mapSelSub = document.getElementById("map-sel-sub")!;
@@ -199,6 +209,9 @@ export function initHud(): HudController {
     const duelBody = document.getElementById("duel-body")!;
 
     let selectedWaypoint: WaypointId = "saraswati";
+    let mapZoom = 1;
+    let mapPanX = 0;
+    let mapPanZ = -12;
     let ogLoaded = false;
     let ogCache: OpenGameCharacter[] = [];
     let ogBusy = false;
@@ -417,13 +430,14 @@ export function initHud(): HudController {
         for (const w of FORGE_WEAPONS) {
             const owned = state.craftedWeapons.includes(w.id);
             const eq = state.equippedWeaponId === w.id;
+            const tagLabel = w.heroTag === "All" ? "All Heroes" : w.heroTag.charAt(0).toUpperCase() + w.heroTag.slice(1);
             const card = document.createElement("article");
             card.className = `hero-card${eq ? " active" : ""}`;
             card.innerHTML = `
                 <div class="hc-top">
                     <div class="hc-badge" style="background:${w.color};color:#161822">⚔</div>
                     <div>
-                        <h3 class="hc-name">${w.name}</h3>
+                        <h3 class="hc-name">${w.name} <span class="hc-tag">${tagLabel}</span></h3>
                         <p class="hc-sub">${w.sanskrit} &bull; ${w.type}</p>
                     </div>
                 </div>
@@ -439,6 +453,7 @@ export function initHud(): HudController {
             `;
             card.querySelector("button")!.addEventListener("click", () => {
                 forgeOrEquipWeapon(w.id);
+                refreshHeroWeapon();
                 renderForge();
             });
             forgeGrid.appendChild(card);
@@ -454,12 +469,19 @@ export function initHud(): HudController {
         }
     };
 
+    const clampMapPan = () => {
+        const limit = Math.max(0, 115 - 115 / mapZoom);
+        mapPanX = Math.max(-limit, Math.min(limit, mapPanX));
+        mapPanZ = Math.max(-limit, Math.min(limit, mapPanZ));
+    };
+
     const refreshMapUi = () => {
-        mapStats.textContent = `Exploration ${getExplorationPct()}% • Camps ${state.clearedCamps.length}/3`;
+        clampMapPan();
+        mapStats.textContent = `Exploration ${getExplorationPct()}% • Forts/Camps ${state.clearedCamps.length}/${ENEMY_CAMPS.length}`;
         const lm = LANDMARKS.find((l) => l.id === selectedWaypoint) ?? LANDMARKS[0];
         const dist = Math.hypot(lm.x - pilotPos.x, lm.z - pilotPos.z);
         mapSelName.textContent = lm.name;
-        mapSelSub.textContent = lm.subtitle;
+        mapSelSub.textContent = `${lm.region} • ${lm.subtitle}`;
         mapSelDist.textContent = dist < 2.4 ? "Current Location" : `${Math.round(dist)} m away`;
         mapWaypointsList.innerHTML = "";
         for (const w of LANDMARKS) {
@@ -467,13 +489,18 @@ export function initHud(): HudController {
             b.type = "button";
             b.className = `wp-row${w.id === selectedWaypoint ? " selected" : ""}`;
             b.innerHTML = `<span>${w.name}</span><span>${Math.round(Math.hypot(w.x - pilotPos.x, w.z - pilotPos.z))} m</span>`;
-            b.addEventListener("click", () => { sfx.click(); selectedWaypoint = w.id; refreshMapUi(); });
+            b.addEventListener("click", () => {
+                sfx.click();
+                selectedWaypoint = w.id;
+                if (mapZoom > 1) { mapPanX = w.x; mapPanZ = w.z; }
+                refreshMapUi();
+            });
             mapWaypointsList.appendChild(b);
         }
         renderWorldMap(
             worldMapCtx, worldMapCanvas.width, pilotPos.x, pilotPos.z, getPilotYaw(),
             getActiveObjectiveCoords(), getCollectedLotuses(), new Set(state.clearedCamps),
-            getVisitedWaypoints(), selectedWaypoint, clock
+            getVisitedWaypoints(), selectedWaypoint, clock, mapZoom, mapPanX, mapPanZ
         );
     };
 
@@ -655,11 +682,57 @@ export function initHud(): HudController {
     btnCloseDuel.addEventListener("click", closeModals);
     [modalMap, modalParty, modalForge, modalQuests, modalDuel].forEach((m) => m.addEventListener("click", (e) => { if (e.target === m) closeModals(); }));
 
-    worldMapCanvas.addEventListener("click", (e) => {
-        const rect = worldMapCanvas.getBoundingClientRect();
-        const hit = hitTestLandmark(((e.clientX - rect.left) / rect.width) * worldMapCanvas.width, ((e.clientY - rect.top) / rect.height) * worldMapCanvas.height, worldMapCanvas.width);
-        if (hit) { selectedWaypoint = hit.id; refreshMapUi(); }
+    let mapDragging = false;
+    let mapMoved = false;
+    let mapDragX = 0;
+    let mapDragY = 0;
+    worldMapCanvas.addEventListener("pointerdown", (e) => {
+        mapDragging = true;
+        mapMoved = false;
+        mapDragX = e.clientX;
+        mapDragY = e.clientY;
+        worldMapCanvas.setPointerCapture(e.pointerId);
     });
+    worldMapCanvas.addEventListener("pointermove", (e) => {
+        if (!mapDragging) return;
+        const dx = e.clientX - mapDragX;
+        const dy = e.clientY - mapDragY;
+        if (Math.hypot(dx, dy) > 4) mapMoved = true;
+        const rect = worldMapCanvas.getBoundingClientRect();
+        const worldSpan = (115 * 2) / mapZoom;
+        mapPanX -= (dx / Math.max(1, rect.width)) * worldSpan;
+        mapPanZ -= (dy / Math.max(1, rect.height)) * worldSpan;
+        mapDragX = e.clientX;
+        mapDragY = e.clientY;
+        clampMapPan();
+    });
+    const endMapDrag = (e: PointerEvent) => {
+        if (!mapDragging) return;
+        mapDragging = false;
+        if (!mapMoved) {
+            const rect = worldMapCanvas.getBoundingClientRect();
+            const hit = hitTestLandmark(
+                ((e.clientX - rect.left) / rect.width) * worldMapCanvas.width,
+                ((e.clientY - rect.top) / rect.height) * worldMapCanvas.height,
+                worldMapCanvas.width,
+                mapZoom,
+                mapPanX,
+                mapPanZ
+            );
+            if (hit) { selectedWaypoint = hit.id; refreshMapUi(); }
+        }
+    };
+    worldMapCanvas.addEventListener("pointerup", endMapDrag);
+    worldMapCanvas.addEventListener("pointercancel", () => { mapDragging = false; });
+    worldMapCanvas.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        mapZoom = Math.max(1, Math.min(3.2, mapZoom + (e.deltaY < 0 ? 0.35 : -0.35)));
+        clampMapPan();
+        refreshMapUi();
+    }, { passive: false });
+    btnMapZoomIn.addEventListener("click", () => { mapZoom = Math.min(3.2, mapZoom + 0.45); clampMapPan(); refreshMapUi(); });
+    btnMapZoomOut.addEventListener("click", () => { mapZoom = Math.max(1, mapZoom - 0.45); clampMapPan(); refreshMapUi(); });
+    btnMapReset.addEventListener("click", () => { mapZoom = 1; mapPanX = 0; mapPanZ = -12; refreshMapUi(); });
     btnTeleport.addEventListener("click", () => {
         const lm = LANDMARKS.find((l) => l.id === selectedWaypoint) ?? LANDMARKS[0];
         teleportPilot(lm.x, lm.z);
@@ -679,7 +752,7 @@ export function initHud(): HudController {
     btnSkill.addEventListener("click", (e) => { e.stopPropagation(); performSkill(); });
     btnAstra.addEventListener("click", (e) => { e.stopPropagation(); performAstra(); });
     btnKena.addEventListener("click", (e) => { e.stopPropagation(); toggleKenaSight(); });
-    btnRatha.addEventListener("click", (e) => { e.stopPropagation(); const on = toggleRatha(); toast(on ? "Ratha Summoned" : "Ratha Dismissed", on ? "1.65x Chariot Speed" : undefined); });
+    btnRatha.addEventListener("click", (e) => { e.stopPropagation(); const on = toggleRatha(); toast(on ? "Ashva Steed Summoned" : "Ashva Steed Dismissed", on ? "1.65x Swift Travel" : undefined); });
     btnDodge.addEventListener("click", (e) => { e.stopPropagation(); performDodge(0, 0); });
     btnJump.addEventListener("pointerdown", (e) => { e.stopPropagation(); jumpPilot(); setGlideHeld(true); });
     btnJump.addEventListener("pointerup", () => setGlideHeld(false));
@@ -709,7 +782,7 @@ export function initHud(): HudController {
         if (e.code === "KeyE") { performSkill(); return; }
         if (e.code === "KeyQ") { performAstra(); return; }
         if (e.code === "KeyG") { toggleKenaSight(); return; }
-        if (e.code === "KeyR") { const on = toggleRatha(); toast(on ? "Ratha Summoned" : "Ratha Dismissed"); return; }
+        if (e.code === "KeyR") { const on = toggleRatha(); toast(on ? "Ashva Steed Summoned" : "Ashva Steed Dismissed"); return; }
         if (e.code === "ShiftLeft" || e.code === "ShiftRight") { performDodge(0, 0); return; }
         const digit = ["Digit1", "Digit2", "Digit3", "Digit4"].indexOf(e.code);
         if (digit >= 0) {
@@ -770,12 +843,31 @@ export function initHud(): HudController {
             heroBarFill.style.width = `${Math.max(0, Math.min(100, (curHp / active.hp) * 100))}%`;
             stamFill.style.width = `${Math.max(0, Math.min(100, (combatState.stamina / getMaxStamina()) * 100))}%`;
 
-            skillCdLabel.textContent = sCd > 0 ? `${sCd.toFixed(1)}s` : active.skillName.split(" ")[0];
+            const shortSkill: Record<string, string> = { seeker: "Gale", agni: "Homa", vayu: "Leap", uma: "Mist", nachiketa: "Volley" };
+            skillCdLabel.textContent = sCd > 0 ? `${sCd.toFixed(1)}s` : (shortSkill[active.id] ?? active.skillName.split(" ")[0]);
             astraPctLabel.textContent = aCd > 0 ? `${aCd.toFixed(0)}s` : aReady ? "READY!" : `${Math.round((curEn / active.astraCost) * 100)}%`;
             btnAstra.classList.toggle("ready", aReady);
             btnKena.classList.toggle("active", combatState.kenaSight);
             btnRatha.classList.toggle("active", isRathaActive());
             kenaOverlay.hidden = !combatState.kenaSight;
+
+            // Screen-top Boss HP Bar
+            const boss = !anyModalOpen() && !isDialogueOpen() ? getActiveBossInfo() : null;
+            if (boss) {
+                bossBar.hidden = false;
+                bossName.textContent = boss.name;
+                bossTitle.textContent = boss.title;
+                bossFill.style.width = `${Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100))}%`;
+                if (boss.element) {
+                    bossEl.hidden = false;
+                    bossEl.textContent = BHUTAS[boss.element].sanskrit.toUpperCase();
+                    bossEl.style.background = BHUTAS[boss.element].color;
+                } else {
+                    bossEl.hidden = true;
+                }
+            } else {
+                bossBar.hidden = true;
+            }
 
             // Minimap + projected 3D overlays
             const obj = getActiveObjectiveCoords();
@@ -786,7 +878,8 @@ export function initHud(): HudController {
             if (!modalMap.hidden) {
                 renderWorldMap(
                     worldMapCtx, worldMapCanvas.width, pilotPos.x, pilotPos.z, getPilotYaw(),
-                    obj, getCollectedLotuses(), new Set(state.clearedCamps), getVisitedWaypoints(), selectedWaypoint, clock
+                    obj, getCollectedLotuses(), new Set(state.clearedCamps), getVisitedWaypoints(), selectedWaypoint, clock,
+                    mapZoom, mapPanX, mapPanZ
                 );
             }
             if (!anyModalOpen() && !isDialogueOpen()) {
