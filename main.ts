@@ -15,6 +15,7 @@ import {
     updateQuestProximity,
 } from "./src/game/quests";
 import { updateWorldProps } from "./src/game/world-props";
+import { updateWildlife } from "./src/game/wildlife";
 import { updateArena } from "./src/graybox/arena";
 import { updateSweep } from "./src/graybox/sweep";
 import { jumpPilot, pilotPos, setGlideHeld } from "./src/pilot/actor";
@@ -56,6 +57,7 @@ export function lateUpdate(dt: number): void {
         reveal.day,
         dt
     );
+    updateWildlife(reveal.day, dt);
 
     // Subtle micro screen-shake on Samyoga reaction / Astra cast
     if (combatState.hitShake > 0) {

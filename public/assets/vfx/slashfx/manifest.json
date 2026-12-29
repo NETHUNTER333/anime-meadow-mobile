@@ -1,0 +1,252 @@
+{
+  "agni_sweep": {
+    "columns": 8,
+    "rows": 4,
+    "frames": 32,
+    "fps": 28.636,
+    "cell": [
+      224,
+      168
+    ],
+    "metres": [
+      8.009,
+      6.007
+    ],
+    "player": [
+      0.49,
+      0.7956
+    ],
+    "hit": [
+      0.5661,
+      0.5172
+    ],
+    "hit_seconds": 0.148,
+    "alpha": "premultiplied",
+    "src": "assets/vfx/slashfx/agni_sweep.webp"
+  },
+  "vayu_sweep": {
+    "columns": 8,
+    "rows": 4,
+    "frames": 32,
+    "fps": 28.636,
+    "cell": [
+      224,
+      168
+    ],
+    "metres": [
+      8.401,
+      6.301
+    ],
+    "player": [
+      0.5013,
+      0.7745
+    ],
+    "hit": [
+      0.5734,
+      0.5094
+    ],
+    "hit_seconds": 0.148,
+    "alpha": "premultiplied",
+    "src": "assets/vfx/slashfx/vayu_sweep.webp"
+  },
+  "apas_sweep": {
+    "columns": 8,
+    "rows": 4,
+    "frames": 32,
+    "fps": 28.636,
+    "cell": [
+      224,
+      168
+    ],
+    "metres": [
+      9.859,
+      7.395
+    ],
+    "player": [
+      0.6403,
+      0.6965
+    ],
+    "hit": [
+      0.7027,
+      0.4702
+    ],
+    "hit_seconds": 0.148,
+    "alpha": "premultiplied",
+    "src": "assets/vfx/slashfx/apas_sweep.webp"
+  },
+  "prithvi_overhead": {
+    "columns": 8,
+    "rows": 4,
+    "frames": 32,
+    "fps": 28.636,
+    "cell": [
+      224,
+      192
+    ],
+    "metres": [
+      4.514,
+      3.869
+    ],
+    "player": [
+      0.5431,
+      1.0627
+    ],
+    "hit": [
+      0.2131,
+      0.6904
+    ],
+    "hit_seconds": 0.215,
+    "alpha": "premultiplied",
+    "src": "assets/vfx/slashfx/prithvi_overhead.webp"
+  },
+  "akasha_sweep": {
+    "columns": 8,
+    "rows": 4,
+    "frames": 32,
+    "fps": 28.636,
+    "cell": [
+      224,
+      168
+    ],
+    "metres": [
+      8.362,
+      6.271
+    ],
+    "player": [
+      0.5098,
+      0.7455
+    ],
+    "hit": [
+      0.5827,
+      0.4789
+    ],
+    "hit_seconds": 0.148,
+    "alpha": "premultiplied",
+    "src": "assets/vfx/slashfx/akasha_sweep.webp"
+  },
+  "jvalana_spin": {
+    "columns": 8,
+    "rows": 4,
+    "frames": 32,
+    "fps": 28.125,
+    "cell": [
+      224,
+      168
+    ],
+    "metres": [
+      7.305,
+      5.478
+    ],
+    "player": [
+      0.5372,
+      0.6722
+    ],
+    "hit": [
+      0.5062,
+      0.3934
+    ],
+    "hit_seconds": 0.142,
+    "alpha": "premultiplied",
+    "src": "assets/vfx/slashfx/jvalana_spin.webp"
+  },
+  "vidyut_spin": {
+    "columns": 8,
+    "rows": 4,
+    "frames": 32,
+    "fps": 28.125,
+    "cell": [
+      224,
+      168
+    ],
+    "metres": [
+      8.202,
+      6.151
+    ],
+    "player": [
+      0.4829,
+      0.5958
+    ],
+    "hit": [
+      0.4552,
+      0.3475
+    ],
+    "hit_seconds": 0.142,
+    "alpha": "premultiplied",
+    "src": "assets/vfx/slashfx/vidyut_spin.webp"
+  },
+  "tapas_overhead": {
+    "columns": 8,
+    "rows": 4,
+    "frames": 32,
+    "fps": 28.636,
+    "cell": [
+      224,
+      192
+    ],
+    "metres": [
+      4.806,
+      4.119
+    ],
+    "player": [
+      0.5628,
+      1.0091
+    ],
+    "hit": [
+      0.2528,
+      0.6594
+    ],
+    "hit_seconds": 0.215,
+    "alpha": "premultiplied",
+    "src": "assets/vfx/slashfx/tapas_overhead.webp"
+  },
+  "prana_spin": {
+    "columns": 8,
+    "rows": 4,
+    "frames": 32,
+    "fps": 28.125,
+    "cell": [
+      224,
+      168
+    ],
+    "metres": [
+      6.553,
+      4.915
+    ],
+    "player": [
+      0.5387,
+      0.7133
+    ],
+    "hit": [
+      0.5047,
+      0.406
+    ],
+    "hit_seconds": 0.142,
+    "alpha": "premultiplied",
+    "src": "assets/vfx/slashfx/prana_spin.webp"
+  },
+  "brahman_rising": {
+    "columns": 8,
+    "rows": 4,
+    "frames": 32,
+    "fps": 30.0,
+    "cell": [
+      224,
+      192
+    ],
+    "metres": [
+      6.961,
+      5.966
+    ],
+    "player": [
+      0.4315,
+      0.7882
+    ],
+    "hit": [
+      0.5948,
+      0.467
+    ],
+    "hit_seconds": 0.177,
+    "alpha": "premultiplied",
+    "src": "assets/vfx/slashfx/brahman_rising.webp"
+  }
+}

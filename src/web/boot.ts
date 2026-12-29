@@ -439,6 +439,10 @@ async function boot(): Promise<void> {
           hint.classList.add("visible");
           setTimeout(dismissHint, 7000);
         }
+        // Genshin-style non-blocking background sync: cache Tier 1 OpenGame rigs & shared Mixamo clips once.
+        void import("../game/asset-cdn").then((cdn) =>
+          cdn.scanCachedAssets().then(() => cdn.startProgressiveCdnSync(1))
+        );
       }
     };
 

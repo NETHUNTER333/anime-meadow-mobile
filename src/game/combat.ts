@@ -23,10 +23,12 @@ import {
     getPilotYaw,
     impulseDash,
     pilotPos,
+    playHeroAnim,
     setShieldVisual,
     setSpeedBuffMul,
     spawnBurst,
 } from "../pilot/actor";
+import { instantiateCdnRig, onCdnAssetReady, type MixedRigInstance } from "./asset-cdn";
 import { BHUTAS, resolveSamyoga, type Bhuta } from "./elements";
 import {
     addAyasOre,
@@ -41,6 +43,13 @@ import {
     unlockAchievement,
 } from "./quests";
 import { setCombatIntensity, sfx } from "./sfx";
+import {
+    attachSlashFxScene,
+    keyForBhuta,
+    keyForReaction,
+    spawnSlashFx,
+    updateSlashFx,
+} from "./slashfx";
 import { ENEMY_CAMPS, PUZZLE_BRAZIERS, YAKSHA_POS } from "./world-data";
 import { oreVisuals } from "./world-props";
 
@@ -50,6 +59,9 @@ export interface Enemy {
     campId: string;
     name: string;
     kind: "stalker" | "sentinel" | "shade" | "boss";
+    cdnId: string;
+    rig: MixedRigInstance | null;
+    fallback: Group;
     x: number;
     y: number;
     z: number;
@@ -63,7 +75,6 @@ export interface Enemy {
     hitFlash: number;
     alive: boolean;
     mesh: Group;
-    bodyMat: MeshToonMaterial;
     telegraph: Mesh;
 }
 
@@ -98,6 +109,7 @@ interface FieldFx {
 const fxRoot = new Group();
 fxRoot.name = "CombatFx";
 scene.add(fxRoot);
+attachSlashFxScene(scene);
 
 const enemyRoot = new Group();
 enemyRoot.name = "TamasaEnemies";
@@ -108,7 +120,6 @@ export const floatingPops: FloatingPop[] = [];
 const fieldFx: FieldFx[] = [];
 let popSeq = 1;
 
-// Active Hero Combat Stats
 const heroHpMap: Record<string, number> = {
     seeker: 12400,
     agni: 11800,
@@ -117,7 +128,7 @@ const heroHpMap: Record<string, number> = {
     nachiketa: 10900,
 };
 const heroEnergyMap: Record<string, number> = {
-    seeker: 60, // Start full for immediate fun!
+    seeker: 60,
     agni: 70,
     vayu: 65,
     uma: 75,
@@ -154,6 +165,31 @@ function spawnPop(x: number, y: number, z: number, text: string, color: string, 
     if (floatingPops.length > 36) floatingPops.shift();
 }
 
+function cdnIdForEnemyKind(kind: Enemy["kind"]): string {
+    if (kind === "boss") return "oni-matriarch-benizakura";
+    if (kind === "sentinel") return "aurelia-quartzguard";
+    return "trix-amberfang";
+}
+
+function attachEnemyRig(e: Enemy): void {
+    if (e.rig) return;
+    const r = instantiateCdnRig(e.cdnId);
+    if (!r) return;
+    r.play(e.kind === "boss" ? "roar" : "fight");
+    e.mesh.add(r.wrapper);
+    e.fallback.visible = false;
+    e.rig = r;
+}
+
+onCdnAssetReady((id) => {
+    for (const e of enemies) {
+        if (e.alive && e.cdnId === id && !e.rig) {
+            attachEnemyRig(e);
+            spawnBurst(e.x, e.z, e.kind === "boss" ? "#d473ff" : "#ff8c42", 18, 1.0);
+        }
+    }
+});
+
 function buildEnemies(): void {
     for (const e of enemies) enemyRoot.remove(e.mesh);
     enemies.length = 0;
@@ -168,47 +204,29 @@ function buildEnemies(): void {
             g.position.set(ex, ey, ez);
 
             const isBoss = def.kind === "boss";
-            const baseCol = isBoss
-                ? "#331e4d"
-                : def.kind === "sentinel"
-                ? "#52493e"
-                : def.kind === "shade"
-                ? "#2d3f5e"
-                : "#3b2436";
+            const scale = isBoss ? 1.48 : def.kind === "sentinel" ? 1.15 : 0.92;
+            const auraHex = def.element ? BHUTAS[def.element].color : "#b782ff";
 
-            const bodyMat = new MeshToonMaterial({ color: baseCol });
-            const scale = isBoss ? 1.65 : def.kind === "sentinel" ? 1.2 : 1.0;
-
-            const body = new Mesh(
-                new CylinderGeometry(0.32 * scale, 0.45 * scale, 1.35 * scale, 8),
-                bodyMat
+            // Translucent elemental spirit-crystal placeholder while OpenGame rig loads from CDN / IndexedDB
+            const fallback = new Group();
+            const core = new Mesh(
+                new OctahedronGeometry(0.32 * scale, 0),
+                new MeshToonMaterial({ color: isBoss ? "#8d49cc" : auraHex, transparent: true, opacity: 0.62 })
             );
-            body.position.y = 0.72 * scale;
-            body.castShadow = true;
-            const outline = new Mesh(body.geometry, new MeshBasicMaterial({ color: "#120c1a", side: BackSide }));
-            outline.scale.setScalar(1.06);
-            body.add(outline);
-            g.add(body);
+            core.scale.set(0.9, 1.38, 0.7);
+            core.position.y = 1.05 * scale;
+            const coreOut = new Mesh(core.geometry, new MeshBasicMaterial({ color: auraHex, side: BackSide, transparent: true, opacity: 0.45 }));
+            coreOut.scale.setScalar(1.08);
+            core.add(coreOut);
+            fallback.add(core);
 
-            const head = new Mesh(
-                new OctahedronGeometry(0.28 * scale, 0),
-                new MeshToonMaterial({ color: isBoss ? "#5b2d7a" : "#261a2e" })
+            const halo = new Mesh(
+                new TorusGeometry(0.55 * scale, 0.025 * scale, 6, 18),
+                new MeshBasicMaterial({ color: auraHex, transparent: true, opacity: 0.78 })
             );
-            head.position.y = 1.62 * scale;
-            g.add(head);
-
-            // Glowing Asura eyes + horns
-            for (const s of [-1, 1]) {
-                const eye = new Mesh(new SphereGeometry(0.05 * scale, 6, 6), new MeshBasicMaterial({ color: isBoss ? "#ffcf59" : "#ff4f5e" }));
-                eye.position.set(s * 0.1 * scale, 1.64 * scale, 0.22 * scale);
-                g.add(eye);
-            }
-
-            if (isBoss) {
-                const yantra = new Mesh(new TorusGeometry(1.15, 0.045, 6, 16), new MeshBasicMaterial({ color: "#b782ff" }));
-                yantra.position.y = 1.5;
-                g.add(yantra);
-            }
+            halo.position.y = 1.05 * scale;
+            fallback.add(halo);
+            g.add(fallback);
 
             const telegraph = new Mesh(
                 new RingGeometry(0.9 * scale, 1.15 * scale, 20),
@@ -220,11 +238,14 @@ function buildEnemies(): void {
             g.add(telegraph);
 
             enemyRoot.add(g);
-            enemies.push({
+            const enemy: Enemy = {
                 id: `${camp.id}_${idx}`,
                 campId: camp.id,
                 name: def.name,
                 kind: def.kind,
+                cdnId: cdnIdForEnemyKind(def.kind),
+                rig: null,
+                fallback,
                 x: ex,
                 y: ey,
                 z: ez,
@@ -238,9 +259,10 @@ function buildEnemies(): void {
                 hitFlash: 0,
                 alive: true,
                 mesh: g,
-                bodyMat,
                 telegraph,
-            });
+            };
+            attachEnemyRig(enemy);
+            enemies.push(enemy);
         });
     }
 }
@@ -275,6 +297,17 @@ export function toggleKenaSight(): void {
         // Kena Upanishad Prologue completion when near the Yaksha!
         if (!state.prologueDone && Math.hypot(YAKSHA_POS.x - pilotPos.x, YAKSHA_POS.z - pilotPos.z) < 16) {
             combatState.kenaSight = false;
+            const yy = landHeight(YAKSHA_POS.x, YAKSHA_POS.z);
+            spawnSlashFx("brahman_rising", {
+                x: YAKSHA_POS.x,
+                y: yy,
+                z: YAKSHA_POS.z,
+                anchor: "hit",
+                scale: 1.45,
+                speed: 0.9,
+                brightness: 1.4,
+                yOffset: 1.1,
+            });
             spawnBurst(YAKSHA_POS.x, YAKSHA_POS.z, "#ffe48a", 46, 1.8);
             sfx.astra();
             completePrologue();
@@ -314,6 +347,16 @@ function damageEnemy(enemy: Enemy, rawDmg: number, el: Bhuta | null, isSkill = f
                 sfx.reaction();
                 combatState.hitShake = 0.16;
                 spawnPop(enemy.x, enemy.y + 2.45, enemy.z, `${react.name}`, react.color, true);
+                spawnSlashFx(keyForReaction(react.id), {
+                    x: enemy.x,
+                    y: enemy.y,
+                    z: enemy.z,
+                    anchor: "hit",
+                    scale: react.id === "jvalana" || react.id === "vidyut" ? 1.55 : 1.3,
+                    speed: 0.95,
+                    brightness: 1.45,
+                    yOffset: 0.95,
+                });
                 spawnBurst(enemy.x, enemy.z, react.color, 26, 1.1);
                 unlockAchievement("first_samyoga");
                 state.score += 45;
@@ -375,7 +418,9 @@ function checkYakshaAndWorldObjects(px: number, pz: number, reach: number, dmg: 
     // Prologue Yaksha Trial: brute force fails!
     if (!state.prologueDone && Math.hypot(YAKSHA_POS.x - px, YAKSHA_POS.z - pz) <= reach + 1.8) {
         sfx.yakshaNull();
-        spawnPop(YAKSHA_POS.x, landHeight(YAKSHA_POS.x, YAKSHA_POS.z) + 2.2, YAKSHA_POS.z, "0 • RESISTED", "#ffe48a", true);
+        const yy = landHeight(YAKSHA_POS.x, YAKSHA_POS.z);
+        spawnPop(YAKSHA_POS.x, yy + 2.2, YAKSHA_POS.z, "0 • RESISTED", "#ffe48a", true);
+        spawnSlashFx("brahman_rising", { x: YAKSHA_POS.x, y: yy, z: YAKSHA_POS.z, anchor: "hit", scale: 1.1, speed: 1.25, brightness: 1.3, yOffset: 1.0 });
         spawnBurst(YAKSHA_POS.x, YAKSHA_POS.z, "#ffe48a", 20, 1.4);
         toast("The Yaksha is Unmoved", "Press [G] Kena Sight to see the truth!");
     }
@@ -383,10 +428,13 @@ function checkYakshaAndWorldObjects(px: number, pz: number, reach: number, dmg: 
     // Homa Puzzle Braziers (Agni ignites, Vayu swirls when all 3 lit!)
     for (const b of PUZZLE_BRAZIERS) {
         if (Math.hypot(b.x - px, b.z - pz) <= reach + 1.4) {
+            const by = landHeight(b.x, b.z);
             if (el === "agni") {
                 markBrazierIgnited(b.id);
+                spawnSlashFx("agni_sweep", { x: b.x, y: by, z: b.z, anchor: "hit", scale: 0.9, speed: 1.15, brightness: 1.25, yOffset: 0.7 });
                 spawnBurst(b.x, b.z, "#ff7242", 18, 1.0);
             } else if (el === "vayu" && state.ignitedBraziers.length >= PUZZLE_BRAZIERS.length && !state.puzzleSolved) {
+                spawnSlashFx("jvalana_spin", { x: b.x, y: by, z: b.z, anchor: "hit", scale: 1.5, speed: 0.95, brightness: 1.4, yOffset: 0.95 });
                 spawnBurst(b.x, b.z, "#f6cf6c", 42, 1.2);
                 completePuzzleShrine();
             }
@@ -414,19 +462,32 @@ export function performAttack(): void {
     const fz = Math.cos(yaw);
 
     sfx.attack();
-    // Crescent slash arc VFX
-    const g = new Group();
-    const arc = new Mesh(
-        new RingGeometry(1.15, 1.85, 14, 1, -0.95, 1.9),
-        new MeshBasicMaterial({ color: BHUTAS[el].color, side: DoubleSide, transparent: true, opacity: 0.85, blending: AdditiveBlending })
-    );
-    arc.rotation.x = -Math.PI / 2;
-    arc.rotation.z = -yaw + Math.PI / 2;
-    arc.position.y = 1.05;
-    g.add(arc);
-    g.position.set(pilotPos.x, pilotPos.y, pilotPos.z);
-    fxRoot.add(g);
-    fieldFx.push({ mesh: g, kind: "slash", life: 0.22, maxLife: 0.22, x: pilotPos.x, z: pilotPos.z });
+    playHeroAnim(hero.id === "nachiketa" ? "shoot" : "attack", 0.45);
+    // MIT slashfx flipbook (2-triangle billboard!); falls back to ring arc if offline/loading
+    const usedFlipbook = spawnSlashFx(keyForBhuta(el), {
+        x: pilotPos.x,
+        y: pilotPos.y,
+        z: pilotPos.z,
+        anchor: "player",
+        scale: 1.08,
+        speed: 1.25,
+        brightness: 1.25,
+        yOffset: 0.72,
+    });
+    if (!usedFlipbook) {
+        const g = new Group();
+        const arc = new Mesh(
+            new RingGeometry(1.15, 1.85, 14, 1, -0.95, 1.9),
+            new MeshBasicMaterial({ color: BHUTAS[el].color, side: DoubleSide, transparent: true, opacity: 0.85, blending: AdditiveBlending })
+        );
+        arc.rotation.x = -Math.PI / 2;
+        arc.rotation.z = -yaw + Math.PI / 2;
+        arc.position.y = 1.05;
+        g.add(arc);
+        g.position.set(pilotPos.x, pilotPos.y, pilotPos.z);
+        fxRoot.add(g);
+        fieldFx.push({ mesh: g, kind: "slash", life: 0.22, maxLife: 0.22, x: pilotPos.x, z: pilotPos.z });
+    }
 
     const reach = 3.9;
     const dmg = (hero.atk + weapon.atkBonus) * 0.42;
@@ -455,9 +516,24 @@ export function performSkill(): void {
     const baseDmg = (hero.atk + weapon.atkBonus) * 0.95;
 
     sfx.skill(el);
+    playHeroAnim(hero.id === "uma" || hero.id === "nachiketa" ? "cast" : "skill", 0.65);
     toast(`${hero.name} • ${hero.skillName}`);
-    spawnBurst(pilotPos.x + fx * 1.8, pilotPos.z + fz * 1.8, BHUTAS[el].color, 26, 0.9);
-    checkYakshaAndWorldObjects(pilotPos.x + fx * 1.8, pilotPos.z + fz * 1.8, 3.8, baseDmg, el);
+    const sx = pilotPos.x + fx * 1.8;
+    const sz = pilotPos.z + fz * 1.8;
+    const skillFxKey =
+        hero.id === "vayu" ? "prana_spin" : hero.id === "agni" ? "jvalana_spin" : keyForBhuta(el);
+    spawnSlashFx(skillFxKey, {
+        x: sx,
+        y: pilotPos.y,
+        z: sz,
+        anchor: "hit",
+        scale: 1.45,
+        speed: 1.0,
+        brightness: 1.38,
+        yOffset: 0.85,
+    });
+    spawnBurst(sx, sz, BHUTAS[el].color, 26, 0.9);
+    checkYakshaAndWorldObjects(sx, sz, 3.8, baseDmg, el);
 
     if (hero.id === "agni") {
         impulseDash(fx, fz, 12.5, 0.22);
@@ -470,11 +546,9 @@ export function performSkill(): void {
         fxRoot.add(g);
         fieldFx.push({ mesh: g, kind: "altar", life: 4.5, maxLife: 4.5, x: g.position.x, z: g.position.z, tickTimer: 0.6, element: "agni", radius: 3.4 });
     } else if (hero.id === "uma") {
-        // Heal active hero + chill ring
         heroHpMap[hero.id] = Math.min(hero.hp, (heroHpMap[hero.id] ?? hero.hp) + 2200);
         spawnPop(pilotPos.x, pilotPos.y + 2.1, pilotPos.z, "+2200 HP", "#8ff5ac", true);
     } else if (hero.id === "vayu" || hero.id === "seeker") {
-        // Vortex pull
         for (const e of enemies) {
             if (!e.alive) continue;
             const d = Math.hypot(e.x - pilotPos.x, e.z - pilotPos.z);
@@ -487,7 +561,7 @@ export function performSkill(): void {
 
     for (const e of enemies) {
         if (!e.alive) continue;
-        if (Math.hypot(e.x - (pilotPos.x + fx * 1.8), e.z - (pilotPos.z + fz * 1.8)) <= 5.8) {
+        if (Math.hypot(e.x - sx, e.z - sz) <= 5.8) {
             damageEnemy(e, baseDmg, el, true);
         }
     }
@@ -507,15 +581,34 @@ export function performAstra(): void {
     const el = getActiveHeroElement();
     const baseDmg = (hero.atk + weapon.atkBonus) * 1.85;
     sfx.astra();
+    playHeroAnim("cast", 0.95);
     combatState.hitShake = 0.28;
     combatState.invulnTimer = 1.2;
     toast(`ASTRA • ${hero.astraName}`, hero.astraDesc);
+    const astraFxKey =
+        hero.id === "agni"
+            ? "jvalana_spin"
+            : hero.id === "vayu"
+              ? "prana_spin"
+              : hero.id === "uma"
+                ? "vidyut_spin"
+                : hero.id === "nachiketa"
+                  ? "tapas_overhead"
+                  : "brahman_rising";
+    spawnSlashFx(astraFxKey, {
+        x: pilotPos.x,
+        y: pilotPos.y,
+        z: pilotPos.z,
+        anchor: "hit",
+        scale: 1.95,
+        speed: 0.78,
+        brightness: 1.48,
+        yOffset: 1.15,
+    });
     spawnBurst(pilotPos.x, pilotPos.z, BHUTAS[el].color, 44, 1.3);
     checkYakshaAndWorldObjects(pilotPos.x, pilotPos.z, 7.5, baseDmg, el);
 
-    // Hero-specific persistent 3D Astra VFX!
     if (hero.id === "agni") {
-        // Saptajihva: 7 sleek orbiting flaming spheres
         const g = new Group();
         for (let i = 0; i < 7; i++) {
             const orb = new Mesh(new SphereGeometry(0.14, 10, 8), new MeshBasicMaterial({ color: i % 2 === 0 ? "#ff7d38" : "#ffd25a" }));
@@ -526,7 +619,6 @@ export function performAstra(): void {
         fxRoot.add(g);
         fieldFx.push({ mesh: g, kind: "serpents", life: 7.5, maxLife: 7.5, x: pilotPos.x, z: pilotPos.z, tickTimer: 0.65, element: "agni", radius: 4.5 });
     } else if (hero.id === "vayu") {
-        // Matarishvan's Wrath: swirling giant tornado
         const g = new Group();
         const cone = new Mesh(
             new CylinderGeometry(2.6, 0.7, 7.5, 16, 1, true),
@@ -539,7 +631,6 @@ export function performAstra(): void {
         fxRoot.add(g);
         fieldFx.push({ mesh: g, kind: "tornado", life: 6.5, maxLife: 6.5, x: g.position.x, z: g.position.z, tickTimer: 0.55, element: "vayu", radius: 6.8 });
     } else if (hero.id === "uma") {
-        // Jnana Mandala: giant rotating golden sacred Yantra
         combatState.emBuffTimer = 9.0;
         const g = new Group();
         const outer = new Mesh(new RingGeometry(4.2, 4.7, 8), new MeshBasicMaterial({ color: "#f6cf6c", side: DoubleSide, transparent: true, opacity: 0.85, blending: AdditiveBlending }));
@@ -554,7 +645,6 @@ export function performAstra(): void {
         fxRoot.add(g);
         fieldFx.push({ mesh: g, kind: "mandala", life: 8.5, maxLife: 8.5, x: g.position.x, z: g.position.z, tickTimer: 0.75, element: "apas", radius: 5.5 });
     } else if (hero.id === "nachiketa") {
-        // Yama's Boon: racing spectral Ratha chariot
         const g = new Group();
         const deck = new Mesh(new RingGeometry(0.5, 1.35, 8), new MeshBasicMaterial({ color: "#b782ff", side: DoubleSide, transparent: true, opacity: 0.75, blending: AdditiveBlending }));
         deck.rotation.x = -Math.PI / 2;
@@ -565,7 +655,6 @@ export function performAstra(): void {
         fxRoot.add(g);
         fieldFx.push({ mesh: g, kind: "chariot", life: 2.2, maxLife: 2.2, x: pilotPos.x, z: pilotPos.z, vx: Math.sin(yaw) * 11, vz: Math.cos(yaw) * 11, tickTimer: 0.25, element: "akasha", radius: 3.4 });
     } else {
-        // Jijnasu: Kena Pulse
         const g = new Group();
         const wave = new Mesh(new RingGeometry(0.6, 5.5, 24), new MeshBasicMaterial({ color: BHUTAS[el].color, side: DoubleSide, transparent: true, opacity: 0.75, blending: AdditiveBlending }));
         wave.rotation.x = -Math.PI / 2;
@@ -593,11 +682,13 @@ export function performDodge(dx: number, dz: number): void {
     const dirX = len > 0.1 ? dx / len : Math.sin(yaw);
     const dirZ = len > 0.1 ? dz / len : Math.cos(yaw);
     impulseDash(dirX, dirZ, 14.5, 0.2);
+    playHeroAnim("jump", 0.32);
     sfx.dodge();
     spawnBurst(pilotPos.x, pilotPos.z, "#c8f8eb", 10, 0.5);
 }
 
 export function updateCombat(dt: number): void {
+    updateSlashFx(dt);
     const maxStam = getMaxStamina();
     combatState.stamina = Math.min(maxStam, combatState.stamina + 18 * dt);
 
@@ -625,19 +716,17 @@ export function updateCombat(dt: number): void {
     for (const k of Object.keys(skillCdMap)) skillCdMap[k] = Math.max(0, skillCdMap[k] - dt);
     for (const k of Object.keys(astraCdMap)) astraCdMap[k] = Math.max(0, astraCdMap[k] - dt);
 
-    // Passive energy recharge
     for (const k of Object.keys(heroEnergyMap)) {
         heroEnergyMap[k] = Math.min(80, (heroEnergyMap[k] ?? 0) + 1.4 * dt);
     }
 
-    // Update Enemies + check aggro for adaptive Tabla music
     let anyAggro = false;
     const hero = getActiveHero();
     for (const e of enemies) {
         if (!e.alive) continue;
         if (e.hitFlash > 0) {
             e.hitFlash -= dt;
-            e.bodyMat.emissive.set(e.hitFlash > 0 ? "#ffffff" : "#000000");
+            if (e.rig && e.hitFlash > 0.08) e.rig.play("hit", true, 0.08);
         }
         if (e.auraTimer > 0) {
             e.auraTimer -= dt;
@@ -648,6 +737,13 @@ export function updateCombat(dt: number): void {
         const dz = pilotPos.z - e.z;
         const d = Math.hypot(dx, dz);
 
+        if (e.rig) {
+            e.mesh.visible = d < 36 || combatState.kenaSight;
+            if (e.mesh.visible) e.rig.mixer.update(dt);
+        } else {
+            e.fallback.rotation.y += dt * 1.4;
+        }
+
         if (d < 12.5 && state.prologueDone) {
             anyAggro = true;
             e.mesh.rotation.y = Math.atan2(dx, dz);
@@ -655,11 +751,15 @@ export function updateCombat(dt: number): void {
                 const spd = e.kind === "boss" ? 2.4 : 2.1;
                 e.x += (dx / d) * spd * dt;
                 e.z += (dz / d) * spd * dt;
+                if (e.rig && e.hitFlash <= 0) e.rig.play("run");
+            } else if (e.rig && e.hitFlash <= 0 && e.atkTimer > 0.6) {
+                e.rig.play("fight");
             }
             e.atkTimer -= dt;
             e.telegraph.visible = e.atkTimer < 0.7 && d < 3.6;
             if (e.atkTimer <= 0 && d < 3.6) {
                 e.atkTimer = 2.4 + Math.random() * 0.9;
+                if (e.rig) e.rig.play("attack", true, 0.1);
                 if (combatState.invulnTimer <= 0) {
                     const dmg = e.kind === "boss" ? 680 : 380;
                     if (combatState.shieldHp > 0) {
@@ -674,6 +774,7 @@ export function updateCombat(dt: number): void {
             }
         } else {
             e.telegraph.visible = false;
+            if (e.rig && e.hitFlash <= 0) e.rig.play("fight");
         }
         e.y = landHeight(e.x, e.z);
         e.mesh.position.set(e.x, e.y, e.z);

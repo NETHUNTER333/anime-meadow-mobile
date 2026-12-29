@@ -1,3 +1,4 @@
+import { CDN_MANIFEST } from "./asset-cdn";
 import type { Bhuta } from "./elements";
 
 export interface PartyMember {
@@ -24,13 +25,14 @@ export interface PartyMember {
     astraDesc: string;
     astraCost: number;
     bio: string;
-    /** Linear RGB shader tints applied cleanly to the optimized pilot.glb rig for zero-lag switching. */
+    /** Fallback tints used while OpenGame GLB downloads from CDN / IndexedDB. */
     coatTint: [number, number, number];
     hairTint: [number, number, number];
     auraColor: [number, number, number];
     initials: string;
-    /** Curated OpenGame GCD anime character ID for live streaming (never bundled in repo). */
-    openGameId?: string;
+    /** Real rigged Anime Cel-Shaded 3D OpenGame GCD model ID + portrait URL! */
+    openGameId: string;
+    portraitUrl: string;
 }
 
 export const PARTY_MEMBERS: PartyMember[] = [
@@ -62,7 +64,8 @@ export const PARTY_MEMBERS: PartyMember[] = [
         hairTint: [0.95, 1.15, 1.25],
         auraColor: [0.02, 0.1, 0.08],
         initials: "JI",
-        openGameId: "thunder-mecha-pilot-arjun",
+        openGameId: "rohan-kapoor",
+        portraitUrl: CDN_MANIFEST["rohan-kapoor"].picture,
     },
     {
         id: "agni",
@@ -92,7 +95,8 @@ export const PARTY_MEMBERS: PartyMember[] = [
         hairTint: [2.6, 0.65, 0.35],
         auraColor: [0.22, 0.06, 0.01],
         initials: "AG",
-        openGameId: "vexa-cinderwink",
+        openGameId: "valen-sunspire",
+        portraitUrl: CDN_MANIFEST["valen-sunspire"].picture,
     },
     {
         id: "vayu",
@@ -117,12 +121,13 @@ export const PARTY_MEMBERS: PartyMember[] = [
         astraName: "Matarishvan",
         astraDesc: "Conjures a giant tornado that swirls and amplifies any element it touches.",
         astraCost: 65,
-        bio: "A carefree mountain martial artist who rides valley winds and challenges every strong warrior to test his speed.",
+        bio: "A carefree mountain warrior who rides valley winds and challenges every strong fighter to test his speed.",
         coatTint: [0.78, 1.12, 0.96],
         hairTint: [0.65, 1.9, 1.5],
         auraColor: [0.02, 0.14, 0.1],
         initials: "VA",
         openGameId: "ananya-patwardhan",
+        portraitUrl: CDN_MANIFEST["ananya-patwardhan"].picture,
     },
     {
         id: "uma",
@@ -147,12 +152,13 @@ export const PARTY_MEMBERS: PartyMember[] = [
         astraName: "Jnana Mandala",
         astraDesc: "Deploys a giant golden geometric Yantra boosting Elemental Mastery & slowing foes.",
         astraCost: 75,
-        bio: "Golden-robed goddess who appeared to Indra in the Kena Upanishad, guiding the Seeker from pride toward cosmic wisdom.",
+        bio: "Crimson-and-gold goddess who appeared to Indra in the Kena Upanishad, guiding the Seeker from pride toward cosmic wisdom.",
         coatTint: [1.12, 1.05, 0.72],
         hairTint: [0.72, 1.45, 2.3],
         auraColor: [0.1, 0.1, 0.16],
         initials: "UM",
         openGameId: "devika-menon",
+        portraitUrl: CDN_MANIFEST["devika-menon"].picture,
     },
     {
         id: "nachiketa",
@@ -177,14 +183,25 @@ export const PARTY_MEMBERS: PartyMember[] = [
         astraName: "Yama's Boon",
         astraDesc: "Summons a spectral chariot charging ahead, shredding enemy resistance.",
         astraCost: 60,
-        bio: "A fearless young scholar from the Katha region who returned from Yama's hall carrying three forbidden boons.",
+        bio: "A fearless young archer from the Katha region who returned from Yama's hall carrying three forbidden boons.",
         coatTint: [0.76, 0.72, 1.15],
         hairTint: [1.5, 0.75, 2.6],
         auraColor: [0.1, 0.03, 0.18],
         initials: "NA",
-        openGameId: "kazuha-fujibayashi",
+        openGameId: "seoyeon-kwon",
+        portraitUrl: CDN_MANIFEST["seoyeon-kwon"].picture,
     },
 ];
+
+export const NPC_PORTRAITS: Record<string, string> = {
+    "The Yaksha": CDN_MANIFEST["tengu-oracle-miyako"].picture,
+    "Uma Haimavati": CDN_MANIFEST["devika-menon"].picture,
+    "Jijnasu": CDN_MANIFEST["rohan-kapoor"].picture,
+    "Agni": CDN_MANIFEST["valen-sunspire"].picture,
+    "Vayu": CDN_MANIFEST["ananya-patwardhan"].picture,
+    "Nachiketa": CDN_MANIFEST["seoyeon-kwon"].picture,
+    "Tamasura": CDN_MANIFEST["oni-matriarch-benizakura"].picture,
+};
 
 export interface OpenGameCharacter {
     id: string;
@@ -197,22 +214,8 @@ export interface OpenGameCharacter {
     page?: string;
 }
 
-/** Curated mythic/anime picks from OpenGame GCD (streamed live, never redistributed). */
-export const CURATED_OPENGAME_IDS = [
-    "thunder-mecha-pilot-arjun",
-    "devika-menon",
-    "ananya-patwardhan",
-    "kazuha-fujibayashi",
-    "aurex-fesk",
-    "akira-hayashi",
-    "valkyra-froststride",
-    "storm-acrobat-sienna",
-];
+export const CURATED_OPENGAME_IDS = Object.keys(CDN_MANIFEST);
 
-/**
- * Fetches anime & cel-shaded characters live from OpenGame GCD (https://characters.opengame.io/v1)
- * with CORS enabled — nothing is redistributed in the repo.
- */
 export async function fetchOpenGameAnimeCharacters(limit = 16, query = ""): Promise<OpenGameCharacter[]> {
     const qPart = query.trim() ? `&q=${encodeURIComponent(query.trim())}` : "";
     const res = await fetch(`https://characters.opengame.io/v1/characters?style=anime&limit=${limit}${qPart}`);
@@ -244,13 +247,15 @@ export async function fetchOpenGameAnimeCharacters(limit = 16, query = ""): Prom
 }
 
 export async function fetchOpenGameCharacterDetail(id: string): Promise<string> {
+    const local = CDN_MANIFEST[id];
+    if (local) return local.glb;
     const res = await fetch(`https://characters.opengame.io/v1/characters/${encodeURIComponent(id)}`);
     if (!res.ok) throw new Error(`Could not load character ${id}`);
     const d = (await res.json()) as {
         model?: { glb?: string };
         model_with_animations?: { glb?: string };
     };
-    const url = d.model_with_animations?.glb || d.model?.glb;
+    const url = d.model?.glb || d.model_with_animations?.glb;
     if (!url) throw new Error("No GLB URL returned");
     return url;
 }

@@ -30,6 +30,14 @@ import { SUN } from "../field/air";
 import { landHeight } from "../field/land";
 import { ROCKS, TREES, trunkRadius } from "../field/plan";
 import { GLOW, STAR, spark } from "../fx/magic";
+import {
+    instantiateCdnRig,
+    isAssetReady,
+    loadCdnAsset,
+    onCdnAssetReady,
+    type AnimSlot,
+    type MixedRigInstance,
+} from "../game/asset-cdn";
 import { PARTY_MEMBERS, type PartyMember, fetchOpenGameCharacterDetail } from "../game/characters";
 import { BHUTAS, type Bhuta } from "../game/elements";
 import { state } from "../game/quests";
@@ -255,6 +263,7 @@ let showShield = false;
 let dashVelX = 0;
 let dashVelZ = 0;
 let dashTimer = 0;
+let actionLockTimer = 0;
 
 const pelvisBone = bone("pelvis");
 
@@ -262,30 +271,59 @@ const pelvisBone = bone("pelvis");
 let activeHero: PartyMember = PARTY_MEMBERS[0];
 const heroListeners = new Set<() => void>();
 
-interface CustomRig {
-    id: string;
-    name: string;
-    root: Object3D;
-    mixer: AnimationMixer;
-    idle?: AnimationAction;
-    walk?: AnimationAction;
-    run?: AnimationAction;
-    active?: AnimationAction;
-}
-let customRig: CustomRig | null = null;
+// Shared CDN rig instances cached by character ID so switching heroes is INSTANT!
+const heroCdnRigs = new Map<string, MixedRigInstance>();
+let activeCdnRig: MixedRigInstance | null = null;
+let manualCustomRig: { id: string; name: string; root: Object3D; mixer: AnimationMixer; idle?: AnimationAction; walk?: AnimationAction; run?: AnimationAction; active?: AnimationAction } | null = null;
 const gltfLoader = new GLTFLoader();
 let toonGrad: DataTexture | null = null;
 
 function getToonGradient(): DataTexture {
     if (toonGrad) return toonGrad;
-    const data = new Uint8Array([115, 195, 255]);
-    const tex = new DataTexture(data, 3, 1, RedFormat);
+    const tex = new DataTexture(new Uint8Array([122, 206, 255]), 3, 1, RedFormat);
     tex.minFilter = NearestFilter;
     tex.magFilter = NearestFilter;
     tex.generateMipmaps = false;
     tex.needsUpdate = true;
     toonGrad = tex;
     return tex;
+}
+
+function attachHeroCdnRig(id: string): boolean {
+    if (manualCustomRig) return false;
+    let rig = heroCdnRigs.get(id) ?? null;
+    if (!rig && isAssetReady(id)) {
+        rig = instantiateCdnRig(id);
+        if (rig) {
+            scene.add(rig.wrapper);
+            rig.wrapper.visible = false;
+            heroCdnRigs.set(id, rig);
+        }
+    }
+    if (!rig) return false;
+    if (activeCdnRig && activeCdnRig !== rig) activeCdnRig.wrapper.visible = false;
+    activeCdnRig = rig;
+    activeCdnRig.wrapper.visible = true;
+    pilotModel.visible = false;
+    activeCdnRig.wrapper.position.copy(pilotPos);
+    activeCdnRig.wrapper.rotation.set(0, facingYaw, 0);
+    return true;
+}
+
+onCdnAssetReady((id) => {
+    if (activeHero.openGameId === id && !manualCustomRig) {
+        if (attachHeroCdnRig(id)) {
+            spawnBurst(pilotPos.x, pilotPos.z, BHUTAS[getActiveHeroElement()].color, 26, 1.0);
+            notifyHeroChange();
+        }
+    }
+});
+
+export function playHeroAnim(slot: AnimSlot, dur = 0.55): void {
+    if (activeCdnRig) {
+        activeCdnRig.play(slot, true, 0.12);
+        actionLockTimer = dur;
+    }
 }
 
 export function onHeroChange(fn: () => void): () => void {
@@ -318,7 +356,7 @@ export function setShieldVisual(active: boolean): void {
 }
 
 export function getCustomCharacterInfo(): { id: string; name: string } | null {
-    return customRig ? { id: customRig.id, name: customRig.name } : null;
+    return manualCustomRig ? { id: manualCustomRig.id, name: manualCustomRig.name } : null;
 }
 
 export function getPilotYaw(): number {
@@ -343,6 +381,7 @@ export function toggleRatha(): boolean {
 export function jumpPilot(): void {
     if (airY <= 0.08) {
         velY = 6.2;
+        playHeroAnim("jump", 0.45);
         sfx.dodge();
     }
 }
@@ -372,27 +411,43 @@ export function spawnBurst(x: number, z: number, hexColor: string, count = 24, h
 }
 
 export function clearCustomCharacter(): void {
-    if (!customRig) return;
-    scene.remove(customRig.root);
-    customRig.root.traverse((o) => {
-        if (o instanceof Mesh) {
-            o.geometry?.dispose();
-            const mats = Array.isArray(o.material) ? o.material : [o.material];
-            for (const m of mats) m?.dispose();
-        }
-    });
-    customRig = null;
+    if (manualCustomRig) {
+        scene.remove(manualCustomRig.root);
+        manualCustomRig.root.traverse((o) => {
+            if (o instanceof Mesh) {
+                o.geometry?.dispose();
+                const mats = Array.isArray(o.material) ? o.material : [o.material];
+                for (const m of mats) m?.dispose();
+            }
+        });
+        manualCustomRig = null;
+    }
+    if (activeHero.openGameId && attachHeroCdnRig(activeHero.openGameId)) {
+        notifyHeroChange();
+        return;
+    }
+    if (activeCdnRig) activeCdnRig.wrapper.visible = false;
+    activeCdnRig = null;
     pilotModel.visible = true;
     notifyHeroChange();
 }
 
 export function setPartyMember(member: PartyMember, playFx = true): void {
     activeHero = member;
-    clearCustomCharacter();
+    manualCustomRig = null;
     setPalette(member.coatTint, member.hairTint, member.auraColor);
     const elColor = BHUTAS[member.id === "seeker" ? state.seekerElement : member.element].color;
     weaponMat.color.set(elColor);
     wingMat.color.set(elColor);
+
+    if (!attachHeroCdnRig(member.openGameId)) {
+        if (activeCdnRig) activeCdnRig.wrapper.visible = false;
+        activeCdnRig = null;
+        pilotModel.visible = true;
+        // Kick off lazy background download from OpenGame CDN into IndexedDB!
+        void loadCdnAsset(member.openGameId);
+    }
+
     if (playFx) {
         sfx.swap();
         spawnBurst(pilotPos.x, pilotPos.z, elColor, 26, 0.95);
@@ -413,6 +468,17 @@ export async function loadOpenGameCharacter(
     name: string,
     onStatus?: (msg: string) => void
 ): Promise<void> {
+    // Use our IndexedDB CDN pipeline if character is in the manifest!
+    if (id in (await import("../game/asset-cdn")).CDN_MANIFEST) {
+        onStatus?.(`Downloading ${name} into cache…`);
+        await loadCdnAsset(id);
+        manualCustomRig = null;
+        attachHeroCdnRig(id);
+        sfx.swap();
+        spawnBurst(pilotPos.x, pilotPos.z, "#4bc3f5", 30, 1.0);
+        notifyHeroChange();
+        return;
+    }
     onStatus?.("Fetching OpenGame GCD link…");
     const glbUrl = await fetchOpenGameCharacterDetail(id);
     onStatus?.("Streaming 3D model…");
@@ -432,14 +498,11 @@ export async function loadOpenGameCharacter(
     });
 
     const root = gltf.scene;
-    root.name = `OpenGame:${id}`;
     root.updateMatrixWorld(true);
-
     const box = new Box3().setFromObject(root);
     const size = new Vector3();
     box.getSize(size);
-    const s = 1.7 / Math.max(0.2, size.y);
-    root.scale.setScalar(s);
+    root.scale.setScalar(1.72 / Math.max(0.2, size.y));
     root.updateMatrixWorld(true);
     const scaledBox = new Box3().setFromObject(root);
     const center = new Vector3();
@@ -447,15 +510,12 @@ export async function loadOpenGameCharacter(
     root.position.set(-center.x, -scaledBox.min.y, -center.z);
 
     const wrapper = new Object3D();
-    wrapper.name = `OpenGameRig:${id}`;
     wrapper.add(root);
-
     const gradientMap = getToonGradient();
     root.traverse((o) => {
         if (o instanceof Mesh) {
             o.castShadow = true;
             o.receiveShadow = true;
-            o.frustumCulled = false;
             const orig = Array.isArray(o.material) ? o.material[0] : o.material;
             if (orig instanceof MeshStandardMaterial) {
                 o.material = new MeshToonMaterial({
@@ -463,7 +523,7 @@ export async function loadOpenGameCharacter(
                     map: orig.map,
                     gradientMap,
                     transparent: orig.transparent,
-                    alphaTest: orig.alphaTest || (orig.transparent ? 0.4 : 0),
+                    alphaTest: orig.alphaTest || (orig.transparent ? 0.45 : 0),
                 });
             }
         }
@@ -471,11 +531,13 @@ export async function loadOpenGameCharacter(
 
     const cmixer = new AnimationMixer(root);
     const clips = gltf.animations;
-    const idleClip = pickClip(clips, [/sword_and_shield_idle/i, /fight_idle/i, /breathing_idle/i, /standing_idle/i, /neutral_idle/i, /idle/i]) ?? clips[0];
-    const walkClip = pickClip(clips, [/standard_walk/i, /\bwalk\b/i, /jogging/i]);
-    const runClip = pickClip(clips, [/sword_and_shield_run/i, /standard_run/i, /fast_run/i, /sprint/i, /\brun\b/i]);
+    const idleClip = pickClip(clips, [/breathing_idle/i, /idle/i]) ?? clips[0];
+    const walkClip = pickClip(clips, [/standard_walk/i, /\bwalk\b/i]);
+    const runClip = pickClip(clips, [/standard_run/i, /sprint/i, /\brun\b/i]);
 
-    const rig: CustomRig = {
+    if (activeCdnRig) activeCdnRig.wrapper.visible = false;
+    activeCdnRig = null;
+    manualCustomRig = {
         id,
         name,
         root: wrapper,
@@ -484,19 +546,12 @@ export async function loadOpenGameCharacter(
         walk: walkClip ? cmixer.clipAction(walkClip) : undefined,
         run: runClip ? cmixer.clipAction(runClip) : undefined,
     };
-    const startAction = rig.idle ?? rig.walk ?? rig.run;
-    if (startAction) {
-        startAction.play();
-        rig.active = startAction;
-    }
-
-    clearCustomCharacter();
-    customRig = rig;
+    manualCustomRig.active = manualCustomRig.idle ?? manualCustomRig.walk ?? manualCustomRig.run;
+    manualCustomRig.active?.play();
     pilotModel.visible = false;
     wrapper.position.copy(pilotPos);
     wrapper.rotation.set(0, facingYaw, 0);
     scene.add(wrapper);
-
     sfx.swap();
     spawnBurst(pilotPos.x, pilotPos.z, "#4bc3f5", 30, 1.0);
     notifyHeroChange();
@@ -559,6 +614,7 @@ export function updatePilot(
 ): void {
     const real = Math.min(0.05, Math.max(dt, 0.0001));
     clock += real;
+    if (actionLockTimer > 0) actionLockTimer -= real;
 
     if (dashTimer > 0) {
         dashTimer -= real;
@@ -579,7 +635,6 @@ export function updatePilot(
         pilotPos.z *= ARENA_REACH / far;
     }
 
-    // Jump + Vayu-Vastra Silk Gliding physics
     const gliding = airY > 0.2 && velY < 0 && glideHeld;
     velY += (gliding ? -2.4 : -16.5) * real;
     if (gliding && velY < -1.35) velY = -1.35;
@@ -601,49 +656,60 @@ export function updatePilot(
     }
     turnRate = wrapAngle(facingYaw - prevYaw) / real;
 
-    // Update Hero Fx props (weapon silhouette, halo, glide wings, spectral Ratha chariot, shield ring)
     heroFx.position.copy(pilotPos);
     heroFx.rotation.set(0, facingYaw, 0);
     weaponHalo.rotation.z = clock * 1.4;
     weaponBlade.position.y = 1.24 + Math.sin(clock * 2.8) * 0.06;
     weaponMat.color.set(BHUTAS[getActiveHeroElement()].color);
     wingGroup.visible = gliding;
-    if (gliding) {
-        wingGroup.rotation.x = Math.sin(clock * 5.0) * 0.08;
-    }
+    if (gliding) wingGroup.rotation.x = Math.sin(clock * 5.0) * 0.08;
     rathaGroup.visible = rathaActive;
     if (rathaActive) {
         rathaDeck.rotation.z = clock * 2.2;
         for (const w of rathaWheels) w.rotation.x += speed * real * 2.6;
     }
     shieldSphere.visible = showShield;
-    if (showShield) {
-        shieldSphere.rotation.z = -clock * 2.4;
-    }
+    if (showShield) shieldSphere.rotation.z = -clock * 2.4;
 
     light.uKey.value.copy(SUN);
     const t = MathUtils.smoothstep(day, 0, 1);
     light.uAir.value.copy(GREY_AIR).lerp(DAY_AIR, t);
     light.uDusk.value.copy(GREY_DUSK).lerp(DAY_DUSK, t);
 
-    if (customRig) {
-        customRig.root.position.copy(pilotPos);
-        customRig.root.rotation.set(0, facingYaw, 0);
-        const nextAction =
-            speed > 4.2
-                ? customRig.run ?? customRig.walk ?? customRig.idle
-                : speed > 0.35
-                ? customRig.walk ?? customRig.run ?? customRig.idle
-                : customRig.idle ?? customRig.walk;
-        if (nextAction && nextAction !== customRig.active) {
-            customRig.active?.fadeOut(0.22);
-            nextAction.reset().fadeIn(0.22).play();
-            customRig.active = nextAction;
+    // 1. Cached OpenGame GCD Hero with full shared 168-clip Mixamo animations!
+    if (activeCdnRig) {
+        activeCdnRig.wrapper.position.copy(pilotPos);
+        activeCdnRig.wrapper.rotation.set(0, facingYaw, 0);
+        if (actionLockTimer <= 0) {
+            if (airY > 0.2) activeCdnRig.play("fall");
+            else if (rathaActive || speed < 0.35) activeCdnRig.play("idle");
+            else if (speed > 4.2) activeCdnRig.play("run");
+            else activeCdnRig.play("walk");
         }
-        customRig.mixer.update(real);
+        activeCdnRig.mixer.update(real);
         return;
     }
 
+    // 2. Arbitrary searched OpenGame GLB hero
+    if (manualCustomRig) {
+        manualCustomRig.root.position.copy(pilotPos);
+        manualCustomRig.root.rotation.set(0, facingYaw, 0);
+        const nextAction =
+            speed > 4.2
+                ? manualCustomRig.run ?? manualCustomRig.walk ?? manualCustomRig.idle
+                : speed > 0.35
+                ? manualCustomRig.walk ?? manualCustomRig.run ?? manualCustomRig.idle
+                : manualCustomRig.idle ?? manualCustomRig.walk;
+        if (nextAction && nextAction !== manualCustomRig.active) {
+            manualCustomRig.active?.fadeOut(0.22);
+            nextAction.reset().fadeIn(0.22).play();
+            manualCustomRig.active = nextAction;
+        }
+        manualCustomRig.mixer.update(real);
+        return;
+    }
+
+    // 3. Instant zero-wait fallback: optimized pilot.glb while CDN downloads into IndexedDB!
     pilotModel.position.copy(pilotPos);
     pilotModel.rotation.set(0, facingYaw, 0);
 

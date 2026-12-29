@@ -14,9 +14,16 @@ import {
     toggleRatha,
 } from "../pilot/actor";
 import { camera, getCamYaw, setViewInputBlocked } from "../view";
+import {
+    clearCdnCache,
+    downloadAllCdnPacks,
+    isAssetCached,
+    onCdnStatus,
+} from "./asset-cdn";
 import { ACHIEVEMENTS, FORGE_WEAPONS } from "./backend";
 import {
     CURATED_OPENGAME_IDS,
+    NPC_PORTRAITS,
     PARTY_MEMBERS,
     fetchOpenGameAnimeCharacters,
     type OpenGameCharacter,
@@ -104,9 +111,13 @@ export function initHud(): HudController {
     const btnMap = document.getElementById("btn-map")!;
     const btnMore = document.getElementById("btn-more")!;
     const moreMenu = document.getElementById("more-menu")!;
+    const btnDownloadHd = document.getElementById("btn-download-hd")!;
+    const btnClearCdn = document.getElementById("btn-clear-cdn")!;
     const btnKenaMenu = document.getElementById("btn-kena-menu")!;
     const btnRathaMenu = document.getElementById("btn-ratha-menu")!;
     const btnResetStory = document.getElementById("btn-reset-story")!;
+    const cdnPill = document.getElementById("cdn-pill")!;
+    const cdnPillText = document.getElementById("cdn-pill-text")!;
 
     const partyStrip = document.getElementById("party-strip")!;
     const heroBar = document.getElementById("hero-bar")!;
@@ -135,12 +146,17 @@ export function initHud(): HudController {
     const interactLabel = document.getElementById("interact-label")!;
 
     const dialogueBox = document.getElementById("dialogue-box")!;
+    const dlgPortraitWrap = document.getElementById("dlg-portrait-wrap")!;
+    const dlgPortrait = document.getElementById("dlg-portrait") as HTMLImageElement;
     const dlgSpeaker = document.getElementById("dlg-speaker")!;
     const dlgRole = document.getElementById("dlg-role")!;
     const dlgText = document.getElementById("dlg-text")!;
-    const dlgProgress = document.getElementById("dlg-progress")!;
     const btnDlgSkip = document.getElementById("btn-dlg-skip")!;
     const btnDlgNext = document.getElementById("btn-dlg-next")!;
+
+    dlgPortrait.addEventListener("error", () => {
+        dlgPortraitWrap.hidden = true;
+    });
 
     // Modals
     const modalMap = document.getElementById("modal-map")!;
@@ -187,6 +203,10 @@ export function initHud(): HudController {
     let ogCache: OpenGameCharacter[] = [];
     let ogBusy = false;
     let toastTimer: number | null = null;
+    let dlgLineKey = "";
+    let dlgFullText = "";
+    let dlgShownChars = 0;
+    let dlgLastIsFinal = false;
     let clock = 0;
     let fpsAccum = 0;
     let fpsFrames = 0;
@@ -231,6 +251,14 @@ export function initHud(): HudController {
         toastTimer = window.setTimeout(() => { toastBanner.hidden = true; toastTimer = null; }, 2900);
     });
 
+    const bindAvatarFallback = (el: HTMLElement | null, initials: string) => {
+        const img = el?.querySelector("img");
+        if (!img) return;
+        img.addEventListener("error", () => {
+            if (el) el.textContent = initials;
+        });
+    };
+
     const renderPartyStrip = () => {
         const active = getActiveHero();
         const custom = getCustomCharacterInfo();
@@ -247,8 +275,9 @@ export function initHud(): HudController {
                     <span class="party-slot-hp"><i style="width:${hpPct}%"></i></span>
                     <span class="party-slot-key">[${idx + 1}]</span>
                 </span>
-                <span class="party-avatar" style="background:linear-gradient(135deg,${m.color},#1d243b)">${m.initials}</span>
+                <span class="party-avatar" style="background:linear-gradient(135deg,${m.color},#1d243b)"><img src="${m.portraitUrl}" alt="${m.name}" loading="eager" /></span>
             `;
+            bindAvatarFallback(btn.querySelector(".party-avatar"), m.initials);
             btn.addEventListener("click", (e) => {
                 e.stopPropagation();
                 setPartyMember(m, true);
@@ -266,14 +295,15 @@ export function initHud(): HudController {
         for (const m of PARTY_MEMBERS) {
             const isCur = !custom && active.id === m.id;
             const slotIdx = state.partyIds.indexOf(m.id);
+            const cached = isAssetCached(m.openGameId);
             const card = document.createElement("article");
             card.className = `hero-card${isCur ? " active" : ""}`;
             card.innerHTML = `
                 <div class="hc-top">
-                    <div class="hc-badge" style="background:linear-gradient(135deg,${m.color},#1d243b)">${m.initials}</div>
+                    <div class="hc-badge" style="background:linear-gradient(135deg,${m.color},#1d243b)"><img src="${m.portraitUrl}" alt="${m.name}" loading="lazy" /></div>
                     <div>
                         <h3 class="hc-name">${m.name} <small style="font-weight:600;color:#6e5b34">(${"★".repeat(m.stars)})</small></h3>
-                        <p class="hc-sub">${m.elementLabel} &bull; ${m.weapon} &bull; Lv.${m.level}</p>
+                        <p class="hc-sub">${m.elementLabel} &bull; ${m.weapon} &bull; Lv.${m.level}${cached ? " &bull; ✓ HD" : ""}</p>
                     </div>
                 </div>
                 <div class="hc-stats">
@@ -285,9 +315,10 @@ export function initHud(): HudController {
                 <div class="hc-actions">
                     <button type="button" class="act-deploy ${isCur ? "slate-btn" : "gold-btn-sm"}">${isCur ? "Active" : "Deploy"}</button>
                     ${[0, 1, 2, 3].map((s) => `<button type="button" class="slot-chip${slotIdx === s ? " in" : ""}" data-slot="${s}">S${s + 1}</button>`).join("")}
-                    ${m.openGameId ? `<button type="button" class="slot-chip act-og">OpenGame 3D</button>` : ""}
+                    ${m.openGameId ? `<button type="button" class="slot-chip act-og">${cached ? "✓ HD Rig" : "Download HD"}</button>` : ""}
                 </div>
             `;
+            bindAvatarFallback(card.querySelector(".hc-badge"), m.initials);
             card.querySelector(".act-deploy")!.addEventListener("click", () => {
                 setPartyMember(m, true);
                 saveHeroId(m.id);
@@ -311,6 +342,7 @@ export function initHud(): HudController {
                         await loadOpenGameCharacter(m.openGameId!, m.name, (msg) => { ogStatus.textContent = msg; });
                         ogStatus.textContent = `Loaded live OpenGame rig for ${m.name}!`;
                         renderPartyStrip();
+                        renderPartyGrid();
                     } catch (err) {
                         ogStatus.textContent = `Stream failed: ${err instanceof Error ? err.message : String(err)}`;
                     }
@@ -344,14 +376,18 @@ export function initHud(): HudController {
         ogGrid.innerHTML = "";
         for (const c of ogCache) {
             const isActive = custom?.id === c.id;
+            const cached = isAssetCached(c.id);
             const card = document.createElement("article");
             card.className = "og-card";
             card.innerHTML = `
-                <img class="og-thumb" src="${c.picture}" alt="${c.name}" loading="lazy" />
+                <div class="og-thumb-wrap">
+                    <img class="og-thumb" src="${c.picture}" alt="${c.name}" loading="lazy" />
+                    ${cached ? `<span class="og-cached">✓ Cached</span>` : ""}
+                </div>
                 <div class="og-info">
                     <h4 class="og-name">${c.name}</h4>
                     <span class="og-tags">${c.roles[0] ?? "anime"}</span>
-                    <button type="button" class="${isActive ? "slate-btn" : "gold-btn-sm"}" ${ogBusy ? "disabled" : ""}>${isActive ? "Loaded" : "Stream 3D"}</button>
+                    <button type="button" class="${isActive ? "slate-btn" : "gold-btn-sm"}" ${ogBusy ? "disabled" : ""}>${isActive ? "Loaded" : cached ? "Equip HD" : "Stream 3D"}</button>
                 </div>
             `;
             card.querySelector("button")!.addEventListener("click", async () => {
@@ -362,7 +398,7 @@ export function initHud(): HudController {
                 try {
                     await loadOpenGameCharacter(c.id, c.name, (msg) => { ogStatus.textContent = msg; });
                     ogStatus.textContent = `${c.name} streamed live!`;
-                    toast(c.name, "Streamed from OpenGame GCD");
+                    toast(c.name, "Loaded from OpenGame GCD");
                     renderOpenGameGrid();
                     renderPartyStrip();
                 } catch (err) {
@@ -489,22 +525,61 @@ export function initHud(): HudController {
         });
     };
 
+    const syncDlgChevron = () => {
+        const done = dlgShownChars >= dlgFullText.length;
+        btnDlgNext.style.opacity = done ? "1" : "0.28";
+        btnDlgNext.textContent = done && dlgLastIsFinal ? "❖" : "◆";
+    };
+
+    const handleDialogueTap = () => {
+        if (dlgShownChars < dlgFullText.length) {
+            dlgShownChars = dlgFullText.length;
+            dlgText.textContent = dlgFullText;
+            syncDlgChevron();
+            return;
+        }
+        advanceDialogue();
+    };
+
     const refreshDialogue = () => {
         const cur = getCurrentDialogue();
         if (!cur) {
             dialogueBox.hidden = true;
             heroBar.hidden = false;
+            document.body.classList.remove("in-dialogue");
+            dlgLineKey = "";
+            dlgFullText = "";
+            dlgShownChars = 0;
             syncBlocked();
             return;
         }
         dialogueBox.hidden = false;
         heroBar.hidden = true;
+        document.body.classList.add("in-dialogue");
         dlgSpeaker.textContent = cur.line.speaker;
         dlgSpeaker.style.color = cur.line.color;
         dlgRole.textContent = cur.line.role;
-        dlgText.textContent = cur.line.text;
-        dlgProgress.textContent = `${cur.index + 1} / ${cur.total}`;
-        btnDlgNext.textContent = cur.index + 1 === cur.total ? "Finish ▾" : "Tap to continue ▾";
+
+        const portrait = NPC_PORTRAITS[cur.line.speaker];
+        if (portrait) {
+            if (dlgPortrait.getAttribute("src") !== portrait) {
+                dlgPortrait.src = portrait;
+                dlgPortrait.alt = cur.line.speaker;
+            }
+            dlgPortraitWrap.hidden = false;
+        } else {
+            dlgPortraitWrap.hidden = true;
+        }
+
+        const key = `${cur.index}:${cur.line.speaker}:${cur.line.text}`;
+        dlgLastIsFinal = cur.index + 1 === cur.total;
+        if (key !== dlgLineKey) {
+            dlgLineKey = key;
+            dlgFullText = cur.line.text;
+            dlgShownChars = 0;
+            dlgText.textContent = "";
+        }
+        syncDlgChevron();
         syncBlocked();
     };
 
@@ -538,9 +613,40 @@ export function initHud(): HudController {
         moreMenu.hidden = !show;
         btnMore.setAttribute("aria-expanded", String(show));
     });
+    btnDownloadHd.addEventListener("click", () => {
+        closeMore();
+        toast("Downloading HD Cast Pack", "Cached permanently in browser storage");
+        void downloadAllCdnPacks().then(() => {
+            if (!modalParty.hidden) { renderPartyGrid(); renderOpenGameGrid(); }
+            toast("HD Cast Synced", "All heroes, enemies & spirits cached");
+        });
+    });
+    btnClearCdn.addEventListener("click", () => {
+        closeMore();
+        void clearCdnCache().then(() => {
+            if (!modalParty.hidden) { renderPartyGrid(); renderOpenGameGrid(); }
+            toast("HD Cache Cleared", "Reload to re-sync OpenGame rigs");
+        });
+    });
     btnKenaMenu.addEventListener("click", () => { closeMore(); toggleKenaSight(); });
     btnRathaMenu.addEventListener("click", () => { closeMore(); toggleRatha(); });
     btnResetStory.addEventListener("click", () => { closeMore(); resetStoryProgress(); rebuildEnemiesIfNeeded(); });
+
+    let cdnHideTimer: number | null = null;
+    onCdnStatus((s) => {
+        if (cdnHideTimer !== null) { window.clearTimeout(cdnHideTimer); cdnHideTimer = null; }
+        if (s.busy) {
+            cdnPill.hidden = false;
+            cdnPillText.textContent = s.label || `Syncing HD Cast ${s.loadedCount}/${s.totalCount}…`;
+        } else if (s.label === "All packs synced" || s.label === "Offline mode") {
+            cdnPill.hidden = false;
+            cdnPillText.textContent = `${s.label} (${s.loadedCount}/${s.totalCount})`;
+            cdnHideTimer = window.setTimeout(() => { cdnPill.hidden = true; }, 2200);
+        } else {
+            cdnPill.hidden = true;
+        }
+        if (!modalParty.hidden) renderPartyGrid();
+    });
 
     btnCloseMap.addEventListener("click", closeModals);
     btnCloseParty.addEventListener("click", closeModals);
@@ -566,7 +672,7 @@ export function initHud(): HudController {
     tabOpenGame.addEventListener("click", () => { tabOpenGame.classList.add("active"); tabParty.classList.remove("active"); panelParty.hidden = true; panelOpenGame.hidden = false; if (!ogLoaded) void loadOpenGameList(""); });
     btnOgSearch.addEventListener("click", () => void loadOpenGameList(ogSearch.value));
     ogSearch.addEventListener("keydown", (e) => { if (e.key === "Enter") void loadOpenGameList(ogSearch.value); });
-    btnOgReset.addEventListener("click", () => { setPartyMember(getActiveHero(), true); ogStatus.hidden = false; ogStatus.textContent = "Switched back to built-in optimized Pilot rig."; renderOpenGameGrid(); });
+    btnOgReset.addEventListener("click", () => { setPartyMember(getActiveHero(), true); ogStatus.hidden = false; ogStatus.textContent = "Switched back to active hero rig."; renderOpenGameGrid(); });
 
     // Combat buttons
     btnAttack.addEventListener("click", (e) => { e.stopPropagation(); performAttack(); });
@@ -581,8 +687,8 @@ export function initHud(): HudController {
     btnJump.addEventListener("pointerleave", () => setGlideHeld(false));
 
     btnInteract.addEventListener("click", (e) => { e.stopPropagation(); triggerInteract(pilotPos.x, pilotPos.z, toggleKenaSight); });
-    dialogueBox.addEventListener("click", (e) => { if (e.target !== btnDlgSkip) advanceDialogue(); });
-    btnDlgNext.addEventListener("click", (e) => { e.stopPropagation(); advanceDialogue(); });
+    dialogueBox.addEventListener("click", (e) => { if (e.target !== btnDlgSkip) handleDialogueTap(); });
+    btnDlgNext.addEventListener("click", (e) => { e.stopPropagation(); handleDialogueTap(); });
     btnDlgSkip.addEventListener("click", (e) => { e.stopPropagation(); skipDialogue(); });
 
     // Global Keyboard Controls
@@ -595,7 +701,7 @@ export function initHud(): HudController {
         if (e.code === "KeyB") { openModal(modalForge); return; }
         if (anyModalOpen()) return;
         if (isDialogueOpen()) {
-            if (e.code === "KeyF" || e.code === "Enter") { e.preventDefault(); advanceDialogue(); }
+            if (e.code === "KeyF" || e.code === "Enter" || e.code === "Space") { e.preventDefault(); handleDialogueTap(); }
             return;
         }
         if (e.code === "KeyF" || e.code === "Enter") { triggerInteract(pilotPos.x, pilotPos.z, toggleKenaSight); return; }
@@ -627,6 +733,13 @@ export function initHud(): HudController {
         closeModals,
         update(dt: number, rawFrameMs: number) {
             clock += dt;
+
+            // Smooth typewriter text reveal for cinematic Genshin dialogue
+            if (!dialogueBox.hidden && dlgShownChars < dlgFullText.length) {
+                dlgShownChars = Math.min(dlgFullText.length, dlgShownChars + dt * 44);
+                dlgText.textContent = dlgFullText.slice(0, Math.floor(dlgShownChars));
+                if (dlgShownChars >= dlgFullText.length) syncDlgChevron();
+            }
 
             // Smooth FPS pill
             fpsAccum += rawFrameMs;
@@ -676,7 +789,7 @@ export function initHud(): HudController {
                     obj, getCollectedLotuses(), new Set(state.clearedCamps), getVisitedWaypoints(), selectedWaypoint, clock
                 );
             }
-            if (!anyModalOpen()) {
+            if (!anyModalOpen() && !isDialogueOpen()) {
                 renderWorldOverlays(worldOverlays, camera);
             } else {
                 worldOverlays.innerHTML = "";

@@ -87,6 +87,8 @@
     </nav>
 
     <div id="more-menu" class="more-menu" hidden>
+      <button id="btn-download-hd" class="more-item" type="button">⬇ Download HD Cast Pack</button>
+      <button id="btn-clear-cdn" class="more-item" type="button">Clear HD Cache</button>
       <button id="btn-kena-menu" class="more-item" type="button">Kena Sight (G)</button>
       <button id="btn-ratha-menu" class="more-item" type="button">Spectral Ratha (R)</button>
       <button id="btn-replay" class="more-item" type="button">Replay Reveal</button>
@@ -165,18 +167,28 @@
       <kbd class="interact-key" aria-hidden="true">F</kbd>
     </button>
 
-    <!-- Dialogue Box -->
+    <!-- Subtle Genshin-style Resource CDN Download Status Pill -->
+    <div id="cdn-pill" class="cdn-pill" hidden>
+      <span class="cdn-spin" aria-hidden="true"></span>
+      <span id="cdn-pill-text">Syncing HD Cast…</span>
+    </div>
+
+    <!-- Cinematic Genshin-Style Dialogue Overlay (no boxy app card!) -->
     <section id="dialogue-box" class="dialogue-box" aria-label="Dialogue" hidden>
-      <div class="dlg-inner">
-        <div class="dlg-head">
-          <span id="dlg-speaker" class="dlg-speaker">The Yaksha</span>
-          <span id="dlg-role" class="dlg-role">Swargaloka</span>
-          <button id="btn-dlg-skip" class="dlg-skip" type="button">Skip</button>
+      <button id="btn-dlg-skip" class="dlg-skip-top" type="button">Skip &#9656;&#9656;</button>
+      <div class="dlg-stage">
+        <div id="dlg-portrait-wrap" class="dlg-portrait-wrap" hidden>
+          <img id="dlg-portrait" src="" alt="" />
         </div>
-        <p id="dlg-text" class="dlg-text"></p>
-        <div class="dlg-foot">
-          <span id="dlg-progress" class="dlg-progress">1 / 2</span>
-          <button id="btn-dlg-next" class="dlg-next" type="button">Tap to continue ▾</button>
+        <div class="dlg-copy">
+          <div class="dlg-speaker-row">
+            <i class="dlg-line-l"></i>
+            <span id="dlg-speaker" class="dlg-speaker">The Yaksha</span>
+            <i class="dlg-line-r"></i>
+          </div>
+          <div id="dlg-role" class="dlg-role">Swargaloka</div>
+          <p id="dlg-text" class="dlg-text"></p>
+          <div id="btn-dlg-next" class="dlg-chevron" aria-hidden="true">◆</div>
         </div>
       </div>
     </section>
